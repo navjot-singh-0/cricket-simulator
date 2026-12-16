@@ -328,7 +328,179 @@ function simulateInnings(battingTeam,bowlingTeam,target){
 
  return result;
 }
+function rebuildCareerStats(){
 
+ let db=JSON.parse(localStorage.getItem("cricketSimulatorV2")||"{}");
+ let allMatches=JSON.parse(localStorage.getItem("cricketSimulatorMatches")||"[]");
+
+ let stats={};
+
+ function createPlayer(id,name){
+
+  if(!stats[id]){
+   stats[id]={
+    id,
+    name,
+    T20:createFormatStats(),
+    ODI:createFormatStats(),
+    Test:createFormatStats()
+   };
+  }
+
+ }
+
+ function createFormatStats(){
+
+  return {
+   batting:{
+    matches:0,innings:0,notOuts:0,runs:0,balls:0,
+    fours:0,sixes:0,milestone15:0,milestone30:0,
+    fifties:0,hundreds:0,ducks:0,highestScore:0,
+    catches:0,stumpings:0
+   },
+   bowling:{
+    innings:0,balls:0,runs:0,wickets:0,
+    twoWickets:0,threeWickets:0,fourWickets:0,
+    fiveWickets:0,bestWickets:0,bestRuns:null
+   },
+   matches:0,wins:0,losses:0,ties:0,
+   captainWins:0,captainLosses:0,captainTies:0
+  };
+
+ }
+
+ for(let m of allMatches){
+
+  if(m.status!=="Completed" || !m.result)continue;
+
+  let format=m.format;
+  if(!["T20","ODI","Test"].includes(format))continue;
+
+  let teams=[m.team1,m.team2];
+
+  // Count matches for every player in the playing XI.
+  for(let team of teams){
+
+   for(let id of team.players){
+
+    let p=(db.players||[]).find(x=>x.id===id);
+    if(!p)continue;
+
+    createPlayer(id,p.name);
+
+    stats[id][format].matches++;
+   }
+
+  }
+
+  // Determine the match outcome.
+  let winner=m.result.winner;
+
+  for(let team of teams){
+
+   let won=winner===team.name;
+   let tied=!winner && m.result.resultText==="Match tied";
+   let lost=!won && !tied;
+
+   for(let id of team.players){
+
+    if(!stats[id])continue;
+
+    let s=stats[id][format];
+
+    if(won)s.wins++;
+    else if(tied)s.ties++;
+    else s.losses++;
+
+    if(id===team.captain){
+
+     if(won)s.captainWins++;
+     else if(tied)s.captainTies++;
+     else s.captainLosses++;
+
+    }
+
+   }
+
+  }
+
+  let inningsList=[
+   m.result.innings1,
+   m.result.innings2
+  ];
+
+  for(let inn of inningsList){
+
+   if(!inn)continue;
+
+   // Batting statistics.
+   for(let [id,p] of Object.entries(inn.batterStats||{})){
+
+    if(!stats[id])continue;
+
+    let b=stats[id][format].batting;
+
+    if(!p.faced && !p.out)continue;
+
+    b.innings++;
+    b.runs+=Number(p.runs||0);
+    b.balls+=Number(p.balls||0);
+    b.fours+=Number(p.fours||0);
+    b.sixes+=Number(p.sixes||0);
+
+    if(!p.out)b.notOuts++;
+
+    if(p.out && Number(p.runs)===0)b.ducks++;
+
+    if(p.runs>=15)b.milestone15++;
+    if(p.runs>=30)b.milestone30++;
+    if(p.runs>=50)b.fifties++;
+    if(p.runs>=100)b.hundreds++;
+
+    b.highestScore=Math.max(b.highestScore,Number(p.runs||0));
+
+   }
+
+   // Bowling statistics.
+   for(let [id,p] of Object.entries(inn.bowlerStats||{})){
+
+    if(!stats[id] || !p.balls)continue;
+
+    let b=stats[id][format].bowling;
+
+    b.innings++;
+    b.balls+=Number(p.balls||0);
+    b.runs+=Number(p.runs||0);
+    b.wickets+=Number(p.wickets||0);
+
+    let w=Number(p.wickets||0);
+
+    if(w>=2)b.twoWickets++;
+    if(w>=3)b.threeWickets++;
+    if(w>=4)b.fourWickets++;
+    if(w>=5)b.fiveWickets++;
+
+    if(
+     w>b.bestWickets ||
+     (w===b.bestWickets &&
+      (b.bestRuns===null || p.runs<b.bestRuns))
+    ){
+     b.bestWickets=w;
+     b.bestRuns=Number(p.runs||0);
+    }
+
+   }
+
+  }
+
+ }
+
+ localStorage.setItem(
+  "cricketSimulatorCareerStats",
+  JSON.stringify(stats)
+ );
+
+}
 function playMatch(index){
  let m=matches[index];
 
@@ -387,7 +559,7 @@ function playMatch(index){
   };
 
   localStorage.setItem(MATCH_KEY,JSON.stringify(matches));
-
+rebuildCareerStats();
   showSavedResult(index);
   showMatches();
 
@@ -487,6 +659,7 @@ function renderInnings(inn){
 }
 
 loadData();
+rebuildCareerStats();
 showMatches();
 
 </script></body>
