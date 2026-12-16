@@ -2,7 +2,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cricket Simulator | T20 Engine</title><style>
+<title>Cricket Simulator | T20 Engine</title>
+<style>
 *{box-sizing:border-box}
 body{margin:0;padding:15px;background:#101820;color:white;font-family:Arial}
 header{text-align:center;padding:15px}
@@ -19,7 +20,9 @@ td:first-child,th:first-child{text-align:left}
 .result{text-align:center;color:#40d98b;font-size:20px;font-weight:bold}
 details{margin:12px 0}
 .ball{display:inline-block;background:#101820;border-radius:5px;padding:6px;margin:3px;font-size:12px}
-</style></head><body><header>
+</style>
+</head>
+<body><header>
 <h1>🏏 T20 MATCH ENGINE</h1>
 <p>Automatic Cricket Match Simulation</p>
 </header><section class="panel">
@@ -30,7 +33,6 @@ details{margin:12px 0}
 <div id="result"></div>
 <div id="innings"></div>
 </section><script>
-
 const MATCH_KEY="cricketSimulatorMatches";
 const DB_KEY="cricketSimulatorV2";
 
@@ -59,7 +61,6 @@ function esc(s){
 }
 
 function showMatches(){
-
  let box=document.getElementById("matches");
 
  if(matches.length===0){
@@ -68,12 +69,10 @@ function showMatches(){
  }
 
  box.innerHTML=matches.map((m,i)=>`
-
  <div class="match">
   <h3>${esc(m.team1.name)} vs ${esc(m.team2.name)}</h3>
   <p>${esc(m.format)} | ${esc(m.date||"Date not specified")}</p>
   <p class="small">Status: ${esc(m.status)}</p>
-
   ${
    m.format==="T20" && m.status!=="Completed"
    ? `<button onclick="playMatch(${i})">PLAY MATCH</button>`
@@ -82,9 +81,7 @@ function showMatches(){
    : `<p class="small">T20 engine only.</p>`
   }
  </div>
-
  `).join("");
-
 }
 
 function rand(){
@@ -96,14 +93,14 @@ function clamp(x,a,b){
 }
 
 function chooseBowler(bowlers,stats,previousBowler){
-
+ // A bowler must have room for a complete over.
  let available=bowlers.filter(p=>
-  stats[p.id].balls<24 &&
+  stats[p.id].balls<=18 &&
   p.id!==previousBowler
  );
 
  if(available.length===0){
-  available=bowlers.filter(p=>stats[p.id].balls<24);
+  available=bowlers.filter(p=>stats[p.id].balls<=18);
  }
 
  if(available.length===0)return null;
@@ -118,7 +115,27 @@ function oversText(balls){
 function simulateInnings(battingTeam,bowlingTeam,target){
 
  let batters=battingTeam.players.map(id=>player(id)).filter(Boolean);
- let bowlers=bowlingTeam.players.map(id=>player(id)).filter(Boolean);
+
+ // Only players with bowling roles are eligible.
+ let eligibleBowlers=bowlingTeam.players
+  .map(id=>player(id))
+  .filter(p=>p && (p.role==="bowler" || p.role==="allrounder"));
+
+ // If more than five are eligible, choose the five best bowling ratings.
+ let bowlers=eligibleBowlers
+  .sort((a,b)=>Number(b.bowling)-Number(a.bowling))
+  .slice(0,5);
+
+ if(batters.length<2){
+  throw new Error("The batting team needs at least 2 players.");
+ }
+
+ if(bowlers.length<5){
+  throw new Error(
+   bowlingTeam.name+" has only "+bowlers.length+
+   " eligible bowlers. Please assign at least five players as Bowler or All-rounder."
+  );
+ }
 
  let result={
   team:battingTeam.name,
@@ -153,16 +170,10 @@ function simulateInnings(battingTeam,bowlingTeam,target){
   };
  });
 
- if(batters.length<2||bowlers.length<5){
-  throw new Error("Each team needs at least 2 batters and 5 bowlers.");
- }
-
  let striker=0;
  let nonStriker=1;
  let nextBatter=2;
  let previousBowler=null;
-
- let inningsOver=false;
 
  for(let over=0;over<20;over++){
 
@@ -175,7 +186,9 @@ function simulateInnings(battingTeam,bowlingTeam,target){
    previousBowler
   );
 
-  if(!bowler)break;
+  if(!bowler){
+   throw new Error("No eligible bowler available for the next over.");
+  }
 
   let bStats=result.bowlerStats[bowler.id];
   let legalBallsThisOver=0;
@@ -207,40 +220,26 @@ function simulateInnings(battingTeam,bowlingTeam,target){
    let description="";
 
    if(outcome<wicketProbability){
-
     wicket=true;
     description="W";
-
    }else if(outcome<wicketProbability+0.29-advantage*0.07){
-
     runs=0;
     description="0";
-
    }else if(outcome<0.69-advantage*0.05){
-
     runs=1;
     description="1";
-
    }else if(outcome<0.79+advantage*0.015){
-
     runs=2;
     description="2";
-
    }else if(outcome<0.84+advantage*0.025){
-
     runs=3;
     description="3";
-
    }else if(outcome<0.96+advantage*0.035){
-
     runs=4;
     description="4";
-
    }else{
-
     runs=6;
     description="6";
-
    }
 
    // Occasional wides and no-balls.
@@ -256,10 +255,8 @@ function simulateInnings(battingTeam,bowlingTeam,target){
 
    result.runs+=runs+extra;
    result.extras+=extra;
-
    bStats.runs+=runs+extra;
 
-   // Batter faces a legal delivery or a no-ball.
    if(legal || description==="NB"){
     batStats.balls++;
     batStats.faced=true;
@@ -277,7 +274,6 @@ function simulateInnings(battingTeam,bowlingTeam,target){
    if(runs===6)batStats.sixes++;
 
    if(wicket){
-
     result.wickets++;
     batStats.out=true;
     bStats.wickets++;
@@ -294,11 +290,8 @@ function simulateInnings(battingTeam,bowlingTeam,target){
      striker=nextBatter;
      nextBatter++;
     }
-
    }else if(runs%2===1){
-
     [striker,nonStriker]=[nonStriker,striker];
-
    }
 
    result.commentary.push({
@@ -311,22 +304,18 @@ function simulateInnings(battingTeam,bowlingTeam,target){
    });
 
    if(target && result.runs>=target)break;
-
   }
 
   previousBowler=bowler.id;
 
-  // Change ends after a completed over.
   if(legalBallsThisOver===6 && result.wickets<10){
    [striker,nonStriker]=[nonStriker,striker];
   }
 
   if(result.wickets>=10)break;
   if(target && result.runs>=target)break;
-
  }
 
- // Identify batters who remain at the crease.
  let activeIds=[];
 
  if(result.wickets<10 && striker!==undefined){
@@ -338,11 +327,9 @@ function simulateInnings(battingTeam,bowlingTeam,target){
  result.overs=oversText(result.balls);
 
  return result;
-
 }
 
 function playMatch(index){
-
  let m=matches[index];
 
  if(m.format!=="T20"){
@@ -358,7 +345,6 @@ function playMatch(index){
  if(!confirm("Simulate this T20 match?"))return;
 
  try{
-
   let firstBatting,firstBowling;
 
   if(m.toss.decision==="bat"){
@@ -408,13 +394,10 @@ function playMatch(index){
  }catch(error){
   alert(error.message);
  }
-
 }
 
 function showSavedResult(index){
-
  let m=matches[index];
-
  if(!m.result)return;
 
  let r=m.result;
@@ -437,16 +420,13 @@ function showSavedResult(index){
   top:document.getElementById("scorecard").offsetTop,
   behavior:"smooth"
  });
-
 }
 
 function renderInnings(inn){
-
- let batting=Object.values(inn.batterStats);
+ let batting=Object.entries(inn.batterStats);
  let bowling=Object.values(inn.bowlerStats);
 
  return `
-
  <h2>${esc(inn.team)}</h2>
 
  <div class="score">
@@ -460,17 +440,12 @@ function renderInnings(inn){
  <table>
  <tr><th>Batter</th><th>Runs</th><th>Balls</th><th>4s</th><th>6s</th><th>SR</th></tr>
 
- ${batting.map(p=>{
-
-  let status=p.out?"out":p.faced?
-   (inn.notOutIds.includes(Object.keys(inn.batterStats).find(id=>inn.batterStats[id]===p))?"not out":"not out")
-   :"DNB";
-
-  let display=status==="out"?"":status==="DNB"?"DNB":"*";
+ ${batting.map(([id,p])=>{
+  let status=p.out?"":p.faced?"*":"DNB";
 
   return `
   <tr>
-   <td>${esc(p.name)} ${display}</td>
+   <td>${esc(p.name)} ${status}</td>
    <td>${p.runs}</td>
    <td>${p.balls}</td>
    <td>${p.fours}</td>
@@ -478,9 +453,7 @@ function renderInnings(inn){
    <td>${p.balls?(p.runs/p.balls*100).toFixed(1):"0.0"}</td>
   </tr>
   `;
-
  }).join("")}
-
  </table>
  </div>
 
@@ -499,7 +472,6 @@ function renderInnings(inn){
  <td>${(p.runs/(p.balls/6)).toFixed(2)}</td>
  </tr>
  `).join("")}
-
  </table>
  </div>
 
@@ -511,9 +483,7 @@ function renderInnings(inn){
  </span>
  `).join("")}
  </details>
-
  `;
-
 }
 
 loadData();
