@@ -452,10 +452,15 @@ function rebuildCareerStats(){
 
     if(p.out && Number(p.runs)===0)b.ducks++;
 
-    if(p.runs>=15)b.milestone15++;
-    if(p.runs>=30)b.milestone30++;
-    if(p.runs>=50)b.fifties++;
-    if(p.runs>=100)b.hundreds++;
+  if(p.runs>=100){
+ b.hundreds++;
+}else if(p.runs>=50){
+ b.fifties++;
+}else if(p.runs>=30){
+ b.milestone30++;
+}else if(p.runs>=15){
+ b.milestone15++;
+}
 
     b.highestScore=Math.max(b.highestScore,Number(p.runs||0));
 
