@@ -1,388 +1,421 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html><html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cricket Simulator</title>
-
-<style>
-* {
-    box-sizing: border-box;
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket Simulator</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:white;font-family:Arial,sans-serif;padding:16px}
+header{text-align:center;padding:15px}
+h1{color:#40d98b}
+h2{color:#40d98b}
+.panel{background:#1c2935;padding:16px;border-radius:12px;margin:18px auto;max-width:1100px}
+input,select{background:#101820;color:white;border:1px solid #405363;padding:10px;border-radius:6px;min-width:0}
+button{padding:10px 14px;border:0;border-radius:6px;font-weight:bold;cursor:pointer;margin:3px}
+.primary{background:#40d98b;color:#101820}
+.danger{background:#b83b48;color:white}
+.secondary{background:#405363;color:white}
+.form{display:flex;gap:8px;flex-wrap:wrap}
+.form input{flex:1}
+.team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:15px;max-width:1100px;margin:auto}
+.team{background:#1c2935;border-radius:12px;padding:15px;min-width:0}
+.team-name{width:100%;font-size:20px;text-align:center;font-weight:bold;margin-bottom:12px}
+.player-row{display:grid;grid-template-columns:minmax(80px,1fr) 55px 55px auto;gap:5px;align-items:center;margin:8px 0}
+.player-row input{width:100%;padding:8px;text-align:center}
+.player-row .player-label{overflow-wrap:anywhere}
+.small{font-size:12px;color:#aaa}
+.captain{width:100%;margin:8px 0}
+select{width:100%}
+.database-row{display:grid;grid-template-columns:minmax(90px,1fr) 65px 65px auto;gap:6px;margin:8px 0;align-items:center}
+.database-row input{width:100%;text-align:center}
+#status{text-align:center;color:#40d98b;margin:15px}
+@media(max-width:420px){
+ body{padding:9px}
+ .player-row{grid-template-columns:minmax(75px,1fr) 48px 48px auto;gap:3px}
+ .database-row{grid-template-columns:minmax(75px,1fr) 48px 48px auto;gap:3px}
+ button{padding:9px 8px;font-size:12px}
 }
-
-body {
-    margin: 0;
-    padding: 20px;
-    background: #101820;
-    color: white;
-    font-family: Arial, sans-serif;
-}
-
-header {
-    text-align: center;
-    padding: 20px 0;
-}
-
-header h1 {
-    color: #40d98b;
-    font-size: 30px;
-    margin-bottom: 5px;
-}
-
-header p {
-    color: #aaa;
-}
-
-.teams {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 20px;
-    max-width: 1100px;
-    margin: auto;
-}
-
-.team {
-    background: #1c2935;
-    border-radius: 12px;
-    padding: 16px;
-    overflow: hidden;
-}
-
-.team h2 {
-    text-align: center;
-    color: #40d98b;
-}
-
-.team-name {
-    width: 100%;
-    padding: 12px;
-    font-size: 20px;
-    font-weight: bold;
-    text-align: center;
-    background: #101820;
-    color: white;
-    border: 1px solid #405363;
-    border-radius: 7px;
-    margin-bottom: 15px;
-}
-
-.player {
-    display: grid;
-    grid-template-columns: minmax(90px, 1fr) 65px 65px;
-    gap: 7px;
-    align-items: center;
-    margin-bottom: 9px;
-}
-
-.player input {
-    min-width: 0;
-    width: 100%;
-    padding: 9px 5px;
-    background: #101820;
-    border: 1px solid #405363;
-    color: white;
-    border-radius: 5px;
-    text-align: center;
-}
-
-.player input:first-child {
-    text-align: left;
-}
-
-.labels {
-    display: grid;
-    grid-template-columns: minmax(90px, 1fr) 65px 65px;
-    gap: 7px;
-    color: #aaa;
-    font-size: 11px;
-    text-align: center;
-    margin-bottom: 10px;
-}
-
-button {
-    border: none;
-    padding: 13px 20px;
-    border-radius: 7px;
-    cursor: pointer;
-    font-weight: bold;
-    font-size: 14px;
-}
-
-.controls {
-    text-align: center;
-    margin: 25px auto;
-}
-
-.generate {
-    background: #40d98b;
-    color: #101820;
-}
-
-.save-status {
-    text-align: center;
-    color: #40d98b;
-    margin-top: 15px;
-    font-size: 13px;
-}
-
-footer {
-    text-align: center;
-    color: #777;
-    margin-top: 35px;
-    font-size: 12px;
-}
-</style>
-</head>
-
-<body>
-
-<header>
-    <h1>🏏 CRICKET SIMULATOR</h1>
-    <p>Player Database | Team Management</p>
-</header>
-
-<div class="teams" id="teams"></div>
-
-<div class="controls">
-    <button class="generate" onclick="generateTeams()">
-        Generate New Random Teams
-    </button>
+</style></head><body><header>
+<h1>🏏 CRICKET SIMULATOR</h1>
+<p>Player Database & Team Management</p>
+</header><section class="panel">
+<h2>Create New Player</h2><div class="form">
+<input id="newName" placeholder="Player name">
+<input id="newBatting" type="number" min="0" max="10" step="0.1" placeholder="Batting">
+<input id="newBowling" type="number" min="0" max="10" step="0.1" placeholder="Bowling">
+<button class="primary" onclick="createPlayer()">Add Player</button>
 </div>
-
-<div class="save-status" id="status">
-    Ready
-</div>
-
-<footer>
-    Cricket Simulator — Version 1.0
-</footer>
-
-<script>
+<p class="small">Ratings must be between 0 and 10.</p>
+</section><h2 style="text-align:center">TEAM MANAGEMENT</h2>
+<div class="team-grid" id="teams"></div><section class="panel">
+<h2>Player Database</h2>
+<p class="small">All registered players, whether currently assigned to a team or not.</p>
+<div id="database"></div>
+</section><div id="status">Ready</div><script>
 
 const firstNames = [
-    "Aarav", "Rahul", "Rohan", "Arjun", "Vikram",
-    "Karan", "Aditya", "Dev", "Kabir", "Aryan",
-    "Manav", "Ishaan", "Rajat", "Varun", "Nikhil",
-    "Aman", "Yash", "Dhruv", "Samar", "Ankit",
-    "Ravi", "Mohit", "Sahil", "Pranav", "Aakash",
-    "Harsh", "Shivam", "Abhishek", "Rishabh", "Akash"
+"Aarav","Rahul","Rohan","Arjun","Vikram","Karan",
+"Aditya","Dev","Kabir","Aryan","Manav","Ishaan",
+"Rajat","Varun","Nikhil","Aman","Yash","Dhruv",
+"Samar","Ankit","Ravi","Mohit","Sahil","Pranav",
+"Aakash","Harsh","Shivam","Abhishek","Rishabh","Akash"
 ];
 
 const lastNames = [
-    "Sharma", "Verma", "Singh", "Kumar", "Patel",
-    "Malhotra", "Mehta", "Yadav", "Chauhan", "Gill",
-    "Reddy", "Joshi", "Thakur", "Mishra", "Kapoor",
-    "Rana", "Saini", "Das", "Khan", "Bhatia",
-    "Chopra", "Pandey", "Roy", "Nair", "Garg"
+"Sharma","Verma","Singh","Kumar","Patel","Malhotra",
+"Mehta","Yadav","Chauhan","Gill","Reddy","Joshi",
+"Thakur","Mishra","Kapoor","Rana","Saini","Das",
+"Khan","Bhatia","Chopra","Pandey","Roy","Nair","Garg"
 ];
 
 const teamNames = [
-    "Royal Strikers",
-    "Thunder Kings",
-    "Rising Warriors",
-    "Desert Lions",
-    "Super Challengers",
-    "Blazing Titans",
-    "Northern Eagles",
-    "Crimson Panthers",
-    "Mighty Falcons",
-    "Storm Riders",
-    "Golden Knights",
-    "Elite Warriors"
+"Royal Strikers","Thunder Kings","Rising Warriors",
+"Desert Lions","Super Challengers","Blazing Titans",
+"Northern Eagles","Crimson Panthers","Mighty Falcons",
+"Storm Riders","Golden Knights","Elite Warriors"
 ];
 
-let teams = [];
+let data = {players:[],teams:[]};
 
-function randomItem(array) {
-    return array[Math.floor(Math.random() * array.length)];
+function id(){
+ return "p_"+Date.now()+"_"+Math.random().toString(36).slice(2,9);
 }
 
-function randomName() {
-    return randomItem(firstNames) + " " + randomItem(lastNames);
+function randomItem(arr){
+ return arr[Math.floor(Math.random()*arr.length)];
 }
 
-function randomRating() {
-    return (Math.random() * 5 + 4).toFixed(1);
+function randomName(){
+ return randomItem(firstNames)+" "+randomItem(lastNames);
 }
 
-function createPlayer() {
-    return {
-        name: randomName(),
-        batting: randomRating(),
-        bowling: randomRating()
+function rating(){
+ return Number((Math.random()*5+4).toFixed(1));
+}
+
+function newPlayer(name=randomName(),bat=rating(),bowl=rating()){
+ return {id:id(),name,batting:bat,bowling:bowl};
+}
+
+function createInitialData(){
+ data={players:[],teams:[]};
+
+ for(let i=0;i<2;i++){
+  let team={
+   id:id(),
+   name:randomItem(teamNames),
+   playerIds:[],
+   captainId:""
+  };
+
+  for(let j=0;j<11;j++){
+   let p=newPlayer();
+   data.players.push(p);
+   team.playerIds.push(p.id);
+  }
+
+  data.teams.push(team);
+ }
+}
+
+function loadData(){
+
+ let saved=localStorage.getItem("cricketSimulatorV2");
+
+ if(saved){
+  try{
+   data=JSON.parse(saved);
+   return;
+  }catch(e){}
+ }
+
+ // Migrate the original version's teams and players.
+ let old=localStorage.getItem("cricketSimulatorTeams");
+
+ if(old){
+  try{
+   let oldTeams=JSON.parse(old);
+
+   data={players:[],teams:[]};
+
+   oldTeams.forEach(t=>{
+    let team={
+     id:id(),
+     name:t.name,
+     playerIds:[],
+     captainId:""
     };
-}
 
-function generateTeams() {
-
-    teams = [];
-
-    for (let i = 0; i < 2; i++) {
-
-        teams.push({
-            name: randomItem(teamNames),
-            players: Array.from(
-                { length: 11 },
-                () => createPlayer()
-            )
-        });
-    }
-
-    saveData();
-    renderTeams();
-}
-
-function renderTeams() {
-
-    const container = document.getElementById("teams");
-    container.innerHTML = "";
-
-    teams.forEach((team, teamIndex) => {
-
-        const section = document.createElement("section");
-        section.className = "team";
-
-        section.innerHTML = `
-            <h2>TEAM ${teamIndex + 1}</h2>
-
-            <input
-                class="team-name"
-                value="${escapeHTML(team.name)}"
-                onchange="updateTeamName(${teamIndex}, this.value)"
-                aria-label="Team name"
-            >
-
-            <div class="labels">
-                <span>PLAYER NAME</span>
-                <span>BATTING</span>
-                <span>BOWLING</span>
-            </div>
-
-            <div id="players-${teamIndex}"></div>
-        `;
-
-        container.appendChild(section);
-
-        const playerContainer =
-            section.querySelector(`#players-${teamIndex}`);
-
-        team.players.forEach((player, playerIndex) => {
-
-            const row = document.createElement("div");
-            row.className = "player";
-
-            row.innerHTML = `
-                <input
-                    value="${escapeHTML(player.name)}"
-                    onchange="updatePlayer(${teamIndex}, ${playerIndex}, 'name', this.value)"
-                    aria-label="Player name"
-                >
-
-                <input
-                    type="number"
-                    min="0"
-                    max="10"
-                    step="0.1"
-                    value="${player.batting}"
-                    onchange="updatePlayer(${teamIndex}, ${playerIndex}, 'batting', this.value)"
-                    aria-label="Batting ability"
-                >
-
-                <input
-                    type="number"
-                    min="0"
-                    max="10"
-                    step="0.1"
-                    value="${player.bowling}"
-                    onchange="updatePlayer(${teamIndex}, ${playerIndex}, 'bowling', this.value)"
-                    aria-label="Bowling ability"
-                >
-            `;
-
-            playerContainer.appendChild(row);
-        });
-
+    t.players.forEach(p=>{
+     let player=newPlayer(
+      p.name,
+      Number(p.batting),
+      Number(p.bowling)
+     );
+     data.players.push(player);
+     team.playerIds.push(player.id);
     });
 
+    data.teams.push(team);
+   });
+
+   return;
+  }catch(e){}
+ }
+
+ createInitialData();
 }
 
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[char]);
+function save(){
+ localStorage.setItem("cricketSimulatorV2",JSON.stringify(data));
+ document.getElementById("status").textContent="✓ Automatically saved";
 }
 
-function updateTeamName(teamIndex, value) {
-    teams[teamIndex].name = value;
-    saveData();
+function safe(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ })[c]);
 }
 
-function updatePlayer(teamIndex, playerIndex, property, value) {
-
-    if (property === "name") {
-        teams[teamIndex].players[playerIndex].name = value;
-    } else {
-
-        let rating = Number(value);
-
-        if (!Number.isFinite(rating)) rating = 0;
-
-        rating = Math.max(0, Math.min(10, rating));
-
-        teams[teamIndex].players[playerIndex][property] =
-            rating.toFixed(1);
-    }
-
-    saveData();
+function getPlayer(playerId){
+ return data.players.find(p=>p.id===playerId);
 }
 
-function saveData() {
-
-    localStorage.setItem(
-        "cricketSimulatorTeams",
-        JSON.stringify(teams)
-    );
-
-    document.getElementById("status").textContent =
-        "✓ Changes saved automatically";
+function validRating(value){
+ let n=Number(value);
+ if(!Number.isFinite(n))return 0;
+ return Math.max(0,Math.min(10,n));
 }
 
-function loadData() {
+function createPlayer(){
+ let name=document.getElementById("newName").value.trim();
+ let bat=document.getElementById("newBatting").value;
+ let bowl=document.getElementById("newBowling").value;
 
-    const saved = localStorage.getItem("cricketSimulatorTeams");
+ if(!name){
+  alert("Enter a player name.");
+  return;
+ }
 
-    if (saved) {
-        try {
-            const parsed = JSON.parse(saved);
+ if(bat===""||bowl===""){
+  alert("Enter both player ratings.");
+  return;
+ }
 
-            if (
-                Array.isArray(parsed) &&
-                parsed.length === 2 &&
-                parsed.every(team =>
-                    typeof team.name === "string" &&
-                    Array.isArray(team.players) &&
-                    team.players.length === 11
-                )
-            ) {
-                teams = parsed;
-                return;
-            }
-        } catch (error) {
-            console.log("Could not load saved teams.");
-        }
-    }
+ let p=newPlayer(name,validRating(bat),validRating(bowl));
+ data.players.push(p);
 
-    generateTeams();
+ document.getElementById("newName").value="";
+ document.getElementById("newBatting").value="";
+ document.getElementById("newBowling").value="";
+
+ save();
+ render();
+}
+
+function updatePlayer(playerId,field,value){
+ let p=getPlayer(playerId);
+ if(!p)return;
+
+ if(field==="name"){
+  p.name=value;
+ }else{
+  p[field]=validRating(value);
+ }
+
+ save();
+ render();
+}
+
+function deletePlayer(playerId){
+ let p=getPlayer(playerId);
+ if(!p)return;
+
+ if(!confirm("Permanently delete "+p.name+" from the database?"))return;
+
+ data.players=data.players.filter(x=>x.id!==playerId);
+
+ data.teams.forEach(t=>{
+  t.playerIds=t.playerIds.filter(x=>x!==playerId);
+  if(t.captainId===playerId)t.captainId="";
+ });
+
+ save();
+ render();
+}
+
+function updateTeamName(teamId,value){
+ let t=data.teams.find(x=>x.id===teamId);
+ if(t){
+  t.name=value;
+  save();
+ }
+}
+
+function addToTeam(teamId,playerId){
+ let t=data.teams.find(x=>x.id===teamId);
+ if(!t||!getPlayer(playerId))return;
+
+ if(t.playerIds.includes(playerId))return;
+
+ t.playerIds.push(playerId);
+ save();
+ render();
+}
+
+function removeFromTeam(teamId,playerId){
+ let t=data.teams.find(x=>x.id===teamId);
+ if(!t)return;
+
+ t.playerIds=t.playerIds.filter(x=>x!==playerId);
+
+ if(t.captainId===playerId)t.captainId="";
+
+ save();
+ render();
+}
+
+function setCaptain(teamId,playerId){
+ let t=data.teams.find(x=>x.id===teamId);
+ if(!t)return;
+
+ t.captainId=playerId;
+ save();
+}
+
+function renderTeams(){
+
+ let container=document.getElementById("teams");
+ container.innerHTML="";
+
+ data.teams.forEach((team,index)=>{
+
+  let section=document.createElement("section");
+  section.className="team";
+
+  let available=data.players.filter(
+   p=>!team.playerIds.includes(p.id)
+  );
+
+  section.innerHTML=`
+   <h2>TEAM ${index+1}</h2>
+
+   <input class="team-name"
+    value="${safe(team.name)}"
+    onchange="updateTeamName('${team.id}',this.value)">
+
+   <p class="small">SQUAD: ${team.playerIds.length} PLAYERS</p>
+
+   <label class="small">TEAM CAPTAIN</label>
+   <select class="captain"
+    onchange="setCaptain('${team.id}',this.value)">
+    <option value="">Select captain</option>
+    ${team.playerIds.map(pid=>{
+     let p=getPlayer(pid);
+     if(!p)return "";
+     return `<option value="${pid}" ${team.captainId===pid?"selected":""}>${safe(p.name)}</option>`;
+    }).join("")}
+   </select>
+
+   <hr>
+
+   <div id="roster-${team.id}"></div>
+
+   <hr>
+   <p class="small">ADD AN EXISTING PLAYER</p>
+
+   <select id="add-${team.id}">
+    <option value="">Choose player</option>
+    ${available.map(p=>`
+     <option value="${p.id}">${safe(p.name)}</option>
+    `).join("")}
+   </select>
+
+   <button class="primary" onclick="addSelected('${team.id}')">
+    Add to team
+   </button>
+  `;
+
+  container.appendChild(section);
+
+  let roster=section.querySelector("#roster-"+team.id);
+
+  team.playerIds.forEach(pid=>{
+   let p=getPlayer(pid);
+   if(!p)return;
+
+   let row=document.createElement("div");
+   row.className="player-row";
+
+   row.innerHTML=`
+    <span class="player-label">${safe(p.name)}</span>
+    <span class="small">BAT ${p.batting}</span>
+    <span class="small">BOWL ${p.bowling}</span>
+    <button class="danger" onclick="removeFromTeam('${team.id}','${pid}')">×</button>
+   `;
+
+   roster.appendChild(row);
+  });
+
+ });
+
+}
+
+function addSelected(teamId){
+ let select=document.getElementById("add-"+teamId);
+ if(!select.value){
+  alert("Choose a player first.");
+  return;
+ }
+ addToTeam(teamId,select.value);
+}
+
+function renderDatabase(){
+
+ let container=document.getElementById("database");
+ container.innerHTML="";
+
+ if(data.players.length===0){
+  container.innerHTML="<p>No players registered.</p>";
+  return;
+ }
+
+ data.players.forEach(p=>{
+
+  let row=document.createElement("div");
+  row.className="database-row";
+
+  row.innerHTML=`
+   <input value="${safe(p.name)}"
+    onchange="updatePlayer('${p.id}','name',this.value)"
+    aria-label="Player name">
+
+   <input type="number" min="0" max="10" step="0.1"
+    value="${p.batting}"
+    onchange="updatePlayer('${p.id}','batting',this.value)"
+    aria-label="Batting rating">
+
+   <input type="number" min="0" max="10" step="0.1"
+    value="${p.bowling}"
+    onchange="updatePlayer('${p.id}','bowling',this.value)"
+    aria-label="Bowling rating">
+
+   <button class="danger" onclick="deletePlayer('${p.id}')">Delete</button>
+  `;
+
+  container.appendChild(row);
+ });
+
+}
+
+function render(){
+ renderTeams();
+ renderDatabase();
 }
 
 loadData();
-renderTeams();
+save();
+render();
 
-</script>
-
-</body>
+</script></body>
 </html>
