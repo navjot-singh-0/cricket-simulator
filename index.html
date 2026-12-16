@@ -2,12 +2,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cricket Simulator</title><style>
+<title>Cricket Simulator</title>
+<style>
 *{box-sizing:border-box}
 body{margin:0;background:#101820;color:white;font-family:Arial,sans-serif;padding:16px}
 header{text-align:center;padding:15px}
-h1{color:#40d98b}
-h2{color:#40d98b}
+h1,h2{color:#40d98b}
 .panel{background:#1c2935;padding:16px;border-radius:12px;margin:18px auto;max-width:1100px}
 input,select{background:#101820;color:white;border:1px solid #405363;padding:10px;border-radius:6px;min-width:0}
 button{padding:10px 14px;border:0;border-radius:6px;font-weight:bold;cursor:pointer;margin:3px}
@@ -15,44 +15,51 @@ button{padding:10px 14px;border:0;border-radius:6px;font-weight:bold;cursor:poin
 .danger{background:#b83b48;color:white}
 .secondary{background:#405363;color:white}
 .form{display:flex;gap:8px;flex-wrap:wrap}
-.form input{flex:1}
+.form input,.form select{flex:1}
 .team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:15px;max-width:1100px;margin:auto}
 .team{background:#1c2935;border-radius:12px;padding:15px;min-width:0}
 .team-name{width:100%;font-size:20px;text-align:center;font-weight:bold;margin-bottom:12px}
-.player-row{display:grid;grid-template-columns:minmax(80px,1fr) 55px 55px auto;gap:5px;align-items:center;margin:8px 0}
-.player-row input{width:100%;padding:8px;text-align:center}
+.player-row{display:grid;grid-template-columns:minmax(80px,1fr) 55px 55px 85px auto;gap:5px;align-items:center;margin:8px 0}
 .player-row .player-label{overflow-wrap:anywhere}
 .small{font-size:12px;color:#aaa}
 .captain{width:100%;margin:8px 0}
 select{width:100%}
-.database-row{display:grid;grid-template-columns:minmax(90px,1fr) 65px 65px auto;gap:6px;margin:8px 0;align-items:center}
+.database-row{display:grid;grid-template-columns:minmax(90px,1fr) 65px 65px 115px auto;gap:6px;margin:8px 0;align-items:center}
 .database-row input{width:100%;text-align:center}
+.database-row select{width:100%;padding:8px}
 #status{text-align:center;color:#40d98b;margin:15px}
-@media(max-width:420px){
+@media(max-width:520px){
  body{padding:9px}
- .player-row{grid-template-columns:minmax(75px,1fr) 48px 48px auto;gap:3px}
- .database-row{grid-template-columns:minmax(75px,1fr) 48px 48px auto;gap:3px}
+ .player-row{grid-template-columns:minmax(75px,1fr) 45px 45px 75px auto;gap:3px}
+ .database-row{grid-template-columns:minmax(75px,1fr) 48px 48px 90px auto;gap:3px}
  button{padding:9px 8px;font-size:12px}
 }
-</style></head><body><header>
+</style>
+</head>
+<body><header>
 <h1>🏏 CRICKET SIMULATOR</h1>
 <p>Player Database & Team Management</p>
 </header><section class="panel">
-<h2>Create New Player</h2><div class="form">
+<h2>Create New Player</h2>
+<div class="form">
 <input id="newName" placeholder="Player name">
 <input id="newBatting" type="number" min="0" max="10" step="0.1" placeholder="Batting">
 <input id="newBowling" type="number" min="0" max="10" step="0.1" placeholder="Bowling">
+<select id="newRole">
+<option value="batsman">Batsman</option>
+<option value="bowler">Bowler</option>
+<option value="allrounder">All-rounder</option>
+</select>
 <button class="primary" onclick="createPlayer()">Add Player</button>
 </div>
-<p class="small">Ratings must be between 0 and 10.</p>
+<p class="small">Ratings must be between 0 and 10. Select the player's primary role.</p>
 </section><h2 style="text-align:center">TEAM MANAGEMENT</h2>
 <div class="team-grid" id="teams"></div><section class="panel">
 <h2>Player Database</h2>
 <p class="small">All registered players, whether currently assigned to a team or not.</p>
 <div id="database"></div>
 </section><div id="status">Ready</div><script>
-
-const firstNames = [
+const firstNames=[
 "Aarav","Rahul","Rohan","Arjun","Vikram","Karan",
 "Aditya","Dev","Kabir","Aryan","Manav","Ishaan",
 "Rajat","Varun","Nikhil","Aman","Yash","Dhruv",
@@ -60,21 +67,21 @@ const firstNames = [
 "Aakash","Harsh","Shivam","Abhishek","Rishabh","Akash"
 ];
 
-const lastNames = [
+const lastNames=[
 "Sharma","Verma","Singh","Kumar","Patel","Malhotra",
 "Mehta","Yadav","Chauhan","Gill","Reddy","Joshi",
 "Thakur","Mishra","Kapoor","Rana","Saini","Das",
 "Khan","Bhatia","Chopra","Pandey","Roy","Nair","Garg"
 ];
 
-const teamNames = [
+const teamNames=[
 "Royal Strikers","Thunder Kings","Rising Warriors",
 "Desert Lions","Super Challengers","Blazing Titans",
 "Northern Eagles","Crimson Panthers","Mighty Falcons",
 "Storm Riders","Golden Knights","Elite Warriors"
 ];
 
-let data = {players:[],teams:[]};
+let data={players:[],teams:[]};
 
 function id(){
  return "p_"+Date.now()+"_"+Math.random().toString(36).slice(2,9);
@@ -92,8 +99,14 @@ function rating(){
  return Number((Math.random()*5+4).toFixed(1));
 }
 
-function newPlayer(name=randomName(),bat=rating(),bowl=rating()){
- return {id:id(),name,batting:bat,bowling:bowl};
+function newPlayer(name=randomName(),bat=rating(),bowl=rating(),role="batsman"){
+ return {
+  id:id(),
+  name,
+  batting:bat,
+  bowling:bowl,
+  role
+ };
 }
 
 function createInitialData(){
@@ -108,7 +121,8 @@ function createInitialData(){
   };
 
   for(let j=0;j<11;j++){
-   let p=newPlayer();
+   let role=j>=6?"bowler":"batsman";
+   let p=newPlayer(randomName(),rating(),rating(),role);
    data.players.push(p);
    team.playerIds.push(p.id);
   }
@@ -117,24 +131,59 @@ function createInitialData(){
  }
 }
 
-function loadData(){
+function assignMissingRoles(){
+ // For old databases, assign the five highest-rated bowlers
+ // in each team as bowlers. Existing roles are preserved.
+ data.players.forEach(p=>{
+  if(!p.role)p.role="batsman";
+ });
 
+ data.teams.forEach(team=>{
+  let players=team.playerIds
+   .map(pid=>data.players.find(p=>p.id===pid))
+   .filter(Boolean);
+
+  let missing=players.some(p=>!p._roleWasPresent);
+
+  // Only perform automatic assignment when roles were absent.
+  if(missing){
+   players.sort((a,b)=>Number(b.bowling)-Number(a.bowling));
+   players.forEach((p,i)=>{
+    if(!p._roleWasPresent){
+     p.role=i<5?"bowler":"batsman";
+    }
+   });
+  }
+ }
+
+ data.players.forEach(p=>delete p._roleWasPresent);
+}
+
+function loadData(){
  let saved=localStorage.getItem("cricketSimulatorV2");
 
  if(saved){
   try{
    data=JSON.parse(saved);
+
+   data.players=data.players||[];
+   data.teams=data.teams||[];
+
+   data.players.forEach(p=>{
+    if(!p.role)p._roleWasPresent=false;
+    else p._roleWasPresent=true;
+   });
+
+   assignMissingRoles();
    return;
   }catch(e){}
  }
 
- // Migrate the original version's teams and players.
  let old=localStorage.getItem("cricketSimulatorTeams");
 
  if(old){
   try{
    let oldTeams=JSON.parse(old);
-
    data={players:[],teams:[]};
 
    oldTeams.forEach(t=>{
@@ -158,6 +207,7 @@ function loadData(){
     data.teams.push(team);
    });
 
+   assignMissingRoles();
    return;
   }catch(e){}
  }
@@ -191,6 +241,7 @@ function createPlayer(){
  let name=document.getElementById("newName").value.trim();
  let bat=document.getElementById("newBatting").value;
  let bowl=document.getElementById("newBowling").value;
+ let role=document.getElementById("newRole").value;
 
  if(!name){
   alert("Enter a player name.");
@@ -202,7 +253,7 @@ function createPlayer(){
   return;
  }
 
- let p=newPlayer(name,validRating(bat),validRating(bowl));
+ let p=newPlayer(name,validRating(bat),validRating(bowl),role);
  data.players.push(p);
 
  document.getElementById("newName").value="";
@@ -219,6 +270,8 @@ function updatePlayer(playerId,field,value){
 
  if(field==="name"){
   p.name=value;
+ }else if(field==="role"){
+  p.role=value;
  }else{
   p[field]=validRating(value);
  }
@@ -255,7 +308,6 @@ function updateTeamName(teamId,value){
 function addToTeam(teamId,playerId){
  let t=data.teams.find(x=>x.id===teamId);
  if(!t||!getPlayer(playerId))return;
-
  if(t.playerIds.includes(playerId))return;
 
  t.playerIds.push(playerId);
@@ -268,7 +320,6 @@ function removeFromTeam(teamId,playerId){
  if(!t)return;
 
  t.playerIds=t.playerIds.filter(x=>x!==playerId);
-
  if(t.captainId===playerId)t.captainId="";
 
  save();
@@ -284,12 +335,10 @@ function setCaptain(teamId,playerId){
 }
 
 function renderTeams(){
-
  let container=document.getElementById("teams");
  container.innerHTML="";
 
  data.teams.forEach((team,index)=>{
-
   let section=document.createElement("section");
   section.className="team";
 
@@ -318,12 +367,10 @@ function renderTeams(){
    </select>
 
    <hr>
-
    <div id="roster-${team.id}"></div>
-
    <hr>
-   <p class="small">ADD AN EXISTING PLAYER</p>
 
+   <p class="small">ADD AN EXISTING PLAYER</p>
    <select id="add-${team.id}">
     <option value="">Choose player</option>
     ${available.map(p=>`
@@ -351,14 +398,13 @@ function renderTeams(){
     <span class="player-label">${safe(p.name)}</span>
     <span class="small">BAT ${p.batting}</span>
     <span class="small">BOWL ${p.bowling}</span>
+    <span class="small">${safe(p.role)}</span>
     <button class="danger" onclick="removeFromTeam('${team.id}','${pid}')">×</button>
    `;
 
    roster.appendChild(row);
   });
-
  });
-
 }
 
 function addSelected(teamId){
@@ -371,7 +417,6 @@ function addSelected(teamId){
 }
 
 function renderDatabase(){
-
  let container=document.getElementById("database");
  container.innerHTML="";
 
@@ -381,7 +426,6 @@ function renderDatabase(){
  }
 
  data.players.forEach(p=>{
-
   let row=document.createElement("div");
   row.className="database-row";
 
@@ -400,12 +444,17 @@ function renderDatabase(){
     onchange="updatePlayer('${p.id}','bowling',this.value)"
     aria-label="Bowling rating">
 
+   <select onchange="updatePlayer('${p.id}','role',this.value)">
+    <option value="batsman" ${p.role==="batsman"?"selected":""}>Batsman</option>
+    <option value="bowler" ${p.role==="bowler"?"selected":""}>Bowler</option>
+    <option value="allrounder" ${p.role==="allrounder"?"selected":""}>All-rounder</option>
+   </select>
+
    <button class="danger" onclick="deletePlayer('${p.id}')">Delete</button>
   `;
 
   container.appendChild(row);
  });
-
 }
 
 function render(){
