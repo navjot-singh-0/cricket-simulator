@@ -1,8 +1,10 @@
-<!DOCTYPE html><html lang="en">
+<!DOCTYPE html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cricket Simulator</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101820;color:white;font-family:Arial,sans-serif;padding:16px}
@@ -28,6 +30,7 @@ select{width:100%}
 .database-row input{width:100%;text-align:center}
 .database-row select{width:100%;padding:8px}
 #status{text-align:center;color:#40d98b;margin:15px}
+
 @media(max-width:520px){
  body{padding:9px}
  .player-row{grid-template-columns:minmax(75px,1fr) 45px 45px 75px auto;gap:3px}
@@ -36,49 +39,81 @@ select{width:100%}
 }
 </style>
 </head>
-<body><header>
+
+<body>
+
+<header>
 <h1>🏏 CRICKET SIMULATOR</h1>
 <p>Player Database & Team Management</p>
-</header><section class="panel">
+</header>
+
+<section class="panel">
 <h2>Create New Player</h2>
+
 <div class="form">
 <input id="newName" placeholder="Player name">
 <input id="newBatting" type="number" min="0" max="10" step="0.1" placeholder="Batting">
 <input id="newBowling" type="number" min="0" max="10" step="0.1" placeholder="Bowling">
+
 <select id="newRole">
 <option value="batsman">Batsman</option>
 <option value="bowler">Bowler</option>
 <option value="allrounder">All-rounder</option>
 </select>
+
 <button class="primary" onclick="createPlayer()">Add Player</button>
 </div>
+
 <p class="small">Ratings must be between 0 and 10. Select the player's primary role.</p>
-</section><h2 style="text-align:center">TEAM MANAGEMENT</h2>
-<div class="team-grid" id="teams"></div><section class="panel">
+</section>
+
+<h2 style="text-align:center">TEAM MANAGEMENT</h2>
+
+<div class="team-grid" id="teams"></div>
+
+<section class="panel">
 <h2>Player Database</h2>
 <p class="small">All registered players, whether currently assigned to a team or not.</p>
 <div id="database"></div>
-</section><div id="status">Ready</div><script>
-const firstNames=[
-"Aarav","Rahul","Rohan","Arjun","Vikram","Karan",
-"Aditya","Dev","Kabir","Aryan","Manav","Ishaan",
-"Rajat","Varun","Nikhil","Aman","Yash","Dhruv",
-"Samar","Ankit","Ravi","Mohit","Sahil","Pranav",
-"Aakash","Harsh","Shivam","Abhishek","Rishabh","Akash"
-];
+</section>
 
-const lastNames=[
-"Sharma","Verma","Singh","Kumar","Patel","Malhotra",
-"Mehta","Yadav","Chauhan","Gill","Reddy","Joshi",
-"Thakur","Mishra","Kapoor","Rana","Saini","Das",
-"Khan","Bhatia","Chopra","Pandey","Roy","Nair","Garg"
-];
+<div id="status">Ready</div>
 
-const teamNames=[
-"Royal Strikers","Thunder Kings","Rising Warriors",
-"Desert Lions","Super Challengers","Blazing Titans",
-"Northern Eagles","Crimson Panthers","Mighty Falcons",
-"Storm Riders","Golden Knights","Elite Warriors"
+<script>
+
+const defaultTeams = [
+{
+ name:"Royal Strikers",
+ players:[
+  ["Viraj Sharma",9.3,0.8,"batsman"],
+  ["Aarav Singh",9.0,1.2,"batsman"],
+  ["Rohan Mehta",8.7,1.5,"batsman"],
+  ["Kabir Verma",8.4,2.0,"batsman"],
+  ["Dev Malhotra",7.8,7.8,"allrounder"],
+  ["Arjun Yadav",2.5,9.2,"bowler"],
+  ["Rahul Thakur",2.0,8.9,"bowler"],
+  ["Aditya Gill",1.8,8.6,"bowler"],
+  ["Vikram Rana",1.5,8.3,"bowler"],
+  ["Manav Joshi",1.2,8.0,"bowler"],
+  ["Samar Patel",7.5,1.0,"batsman"]
+ ]
+},
+{
+ name:"Thunder Kings",
+ players:[
+  ["Ishaan Kapoor",9.4,1.0,"batsman"],
+  ["Yash Chauhan",9.1,1.4,"batsman"],
+  ["Nikhil Reddy",8.8,1.8,"batsman"],
+  ["Dhruv Saini",8.5,2.1,"batsman"],
+  ["Pranav Khan",7.9,7.9,"allrounder"],
+  ["Rajat Mishra",2.4,9.3,"bowler"],
+  ["Harsh Bhatia",2.1,9.0,"bowler"],
+  ["Aman Nair",1.9,8.7,"bowler"],
+  ["Shivam Das",1.6,8.4,"bowler"],
+  ["Rishabh Roy",1.3,8.1,"bowler"],
+  ["Ankit Pandey",7.4,1.2,"batsman"]
+ ]
+}
 ];
 
 let data={players:[],teams:[]};
@@ -87,106 +122,130 @@ function id(){
  return "p_"+Date.now()+"_"+Math.random().toString(36).slice(2,9);
 }
 
-function randomItem(arr){
- return arr[Math.floor(Math.random()*arr.length)];
-}
-
-function randomName(){
- return randomItem(firstNames)+" "+randomItem(lastNames);
-}
-
-function rating(){
- return Number((Math.random()*5+4).toFixed(1));
-}
-
-function newPlayer(name=randomName(),bat=rating(),bowl=rating(),role="batsman"){
+function newPlayer(name,bat,bowl,role){
  return {
   id:id(),
-  name,
-  batting:bat,
-  bowling:bowl,
-  role
+  name:name,
+  batting:Number(bat),
+  bowling:Number(bowl),
+  role:role
  };
 }
 
 function createInitialData(){
+
  data={players:[],teams:[]};
 
- for(let i=0;i<2;i++){
+ defaultTeams.forEach(template=>{
+
   let team={
    id:id(),
-   name:randomItem(teamNames),
+   name:template.name,
    playerIds:[],
    captainId:""
   };
 
-  for(let j=0;j<11;j++){
-   let role=j>=6?"bowler":"batsman";
-   let p=newPlayer(randomName(),rating(),rating(),role);
+  template.players.forEach(info=>{
+
+   let p=newPlayer(
+    info[0],
+    info[1],
+    info[2],
+    info[3]
+   );
+
    data.players.push(p);
    team.playerIds.push(p.id);
-  }
+
+  });
+
+  team.captainId=team.playerIds[0];
 
   data.teams.push(team);
- }
+
+ });
 }
 
 function assignMissingRoles(){
- // For old databases, assign the five highest-rated bowlers
- // in each team as bowlers. Existing roles are preserved.
- data.players.forEach(p=>{
-  if(!p.role)p.role="batsman";
- });
 
  data.teams.forEach(team=>{
+
   let players=team.playerIds
    .map(pid=>data.players.find(p=>p.id===pid))
    .filter(Boolean);
 
-  let missing=players.some(p=>!p._roleWasPresent);
+  let missing=players.some(p=>!p.role);
 
-  // Only perform automatic assignment when roles were absent.
   if(missing){
-   players.sort((a,b)=>Number(b.bowling)-Number(a.bowling));
-   players.forEach((p,i)=>{
-    if(!p._roleWasPresent){
-     p.role=i<5?"bowler":"batsman";
-    }
-   });
-  }
- }
 
- data.players.forEach(p=>delete p._roleWasPresent);
+   let sorted=[...players].sort(
+    (a,b)=>Number(b.bowling)-Number(a.bowling)
+   );
+
+   sorted.forEach((p,i)=>{
+
+    if(!p.role){
+
+     if(i<5){
+      p.role="bowler";
+     }else if(i===5){
+      p.role="allrounder";
+     }else{
+      p.role="batsman";
+     }
+
+    }
+
+   });
+
+  }
+
+ });
+
+ data.players.forEach(p=>{
+  if(!p.role)p.role="batsman";
+ });
+
 }
 
 function loadData(){
+
  let saved=localStorage.getItem("cricketSimulatorV2");
 
  if(saved){
+
   try{
+
    data=JSON.parse(saved);
 
    data.players=data.players||[];
    data.teams=data.teams||[];
 
-   data.players.forEach(p=>{
-    if(!p.role)p._roleWasPresent=false;
-    else p._roleWasPresent=true;
-   });
+   // Repair empty databases.
+   if(data.players.length===0 || data.teams.length===0){
+    createInitialData();
+    return;
+   }
 
    assignMissingRoles();
    return;
+
   }catch(e){}
+
  }
 
  let old=localStorage.getItem("cricketSimulatorTeams");
 
  if(old){
+
   try{
+
    let oldTeams=JSON.parse(old);
+
    data={players:[],teams:[]};
 
    oldTeams.forEach(t=>{
+
     let team={
      id:id(),
      name:t.name,
@@ -194,37 +253,61 @@ function loadData(){
      captainId:""
     };
 
-    t.players.forEach(p=>{
+    (t.players||[]).forEach(p=>{
+
      let player=newPlayer(
       p.name,
       Number(p.batting),
-      Number(p.bowling)
+      Number(p.bowling),
+      ""
      );
+
      data.players.push(player);
      team.playerIds.push(player.id);
+
     });
 
     data.teams.push(team);
+
    });
 
    assignMissingRoles();
+
+   if(data.players.length===0 || data.teams.length===0){
+    createInitialData();
+   }
+
    return;
+
   }catch(e){}
+
  }
 
  createInitialData();
+
 }
 
 function save(){
- localStorage.setItem("cricketSimulatorV2",JSON.stringify(data));
+
+ localStorage.setItem(
+  "cricketSimulatorV2",
+  JSON.stringify(data)
+ );
+
  document.getElementById("status").textContent="✓ Automatically saved";
+
 }
 
 function safe(s){
+
  return String(s).replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",
-  '"':"&quot;","'":"&#39;"
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
  })[c]);
+
 }
 
 function getPlayer(playerId){
@@ -232,12 +315,17 @@ function getPlayer(playerId){
 }
 
 function validRating(value){
+
  let n=Number(value);
+
  if(!Number.isFinite(n))return 0;
+
  return Math.max(0,Math.min(10,n));
+
 }
 
 function createPlayer(){
+
  let name=document.getElementById("newName").value.trim();
  let bat=document.getElementById("newBatting").value;
  let bowl=document.getElementById("newBowling").value;
@@ -253,7 +341,13 @@ function createPlayer(){
   return;
  }
 
- let p=newPlayer(name,validRating(bat),validRating(bowl),role);
+ let p=newPlayer(
+  name,
+  validRating(bat),
+  validRating(bowl),
+  role
+ );
+
  data.players.push(p);
 
  document.getElementById("newName").value="";
@@ -262,9 +356,11 @@ function createPlayer(){
 
  save();
  render();
+
 }
 
 function updatePlayer(playerId,field,value){
+
  let p=getPlayer(playerId);
  if(!p)return;
 
@@ -278,9 +374,11 @@ function updatePlayer(playerId,field,value){
 
  save();
  render();
+
 }
 
 function deletePlayer(playerId){
+
  let p=getPlayer(playerId);
  if(!p)return;
 
@@ -289,56 +387,89 @@ function deletePlayer(playerId){
  data.players=data.players.filter(x=>x.id!==playerId);
 
  data.teams.forEach(t=>{
+
   t.playerIds=t.playerIds.filter(x=>x!==playerId);
+
   if(t.captainId===playerId)t.captainId="";
+
  });
 
  save();
  render();
+
 }
 
 function updateTeamName(teamId,value){
+
  let t=data.teams.find(x=>x.id===teamId);
+
  if(t){
   t.name=value;
   save();
  }
+
 }
 
 function addToTeam(teamId,playerId){
+
  let t=data.teams.find(x=>x.id===teamId);
+
  if(!t||!getPlayer(playerId))return;
+
  if(t.playerIds.includes(playerId))return;
 
  t.playerIds.push(playerId);
+
  save();
  render();
+
 }
 
 function removeFromTeam(teamId,playerId){
+
  let t=data.teams.find(x=>x.id===teamId);
  if(!t)return;
 
  t.playerIds=t.playerIds.filter(x=>x!==playerId);
+
  if(t.captainId===playerId)t.captainId="";
 
  save();
  render();
+
 }
 
 function setCaptain(teamId,playerId){
+
  let t=data.teams.find(x=>x.id===teamId);
  if(!t)return;
 
  t.captainId=playerId;
+
  save();
+
+}
+
+function addSelected(teamId){
+
+ let select=document.getElementById("add-"+teamId);
+
+ if(!select.value){
+  alert("Choose a player first.");
+  return;
+ }
+
+ addToTeam(teamId,select.value);
+
 }
 
 function renderTeams(){
+
  let container=document.getElementById("teams");
  container.innerHTML="";
 
  data.teams.forEach((team,index)=>{
+
   let section=document.createElement("section");
   section.className="team";
 
@@ -347,6 +478,7 @@ function renderTeams(){
   );
 
   section.innerHTML=`
+
    <h2>TEAM ${index+1}</h2>
 
    <input class="team-name"
@@ -356,31 +488,50 @@ function renderTeams(){
    <p class="small">SQUAD: ${team.playerIds.length} PLAYERS</p>
 
    <label class="small">TEAM CAPTAIN</label>
+
    <select class="captain"
     onchange="setCaptain('${team.id}',this.value)">
+
     <option value="">Select captain</option>
+
     ${team.playerIds.map(pid=>{
+
      let p=getPlayer(pid);
      if(!p)return "";
-     return `<option value="${pid}" ${team.captainId===pid?"selected":""}>${safe(p.name)}</option>`;
+
+     return `
+      <option value="${pid}"
+       ${team.captainId===pid?"selected":""}>
+       ${safe(p.name)}
+      </option>
+     `;
+
     }).join("")}
+
    </select>
 
    <hr>
+
    <div id="roster-${team.id}"></div>
+
    <hr>
 
    <p class="small">ADD AN EXISTING PLAYER</p>
+
    <select id="add-${team.id}">
+
     <option value="">Choose player</option>
+
     ${available.map(p=>`
      <option value="${p.id}">${safe(p.name)}</option>
     `).join("")}
+
    </select>
 
    <button class="primary" onclick="addSelected('${team.id}')">
     Add to team
    </button>
+
   `;
 
   container.appendChild(section);
@@ -388,6 +539,7 @@ function renderTeams(){
   let roster=section.querySelector("#roster-"+team.id);
 
   team.playerIds.forEach(pid=>{
+
    let p=getPlayer(pid);
    if(!p)return;
 
@@ -395,28 +547,32 @@ function renderTeams(){
    row.className="player-row";
 
    row.innerHTML=`
+
     <span class="player-label">${safe(p.name)}</span>
+
     <span class="small">BAT ${p.batting}</span>
+
     <span class="small">BOWL ${p.bowling}</span>
+
     <span class="small">${safe(p.role)}</span>
-    <button class="danger" onclick="removeFromTeam('${team.id}','${pid}')">×</button>
+
+    <button class="danger"
+     onclick="removeFromTeam('${team.id}','${pid}')">
+     ×
+    </button>
+
    `;
 
    roster.appendChild(row);
-  });
- });
-}
 
-function addSelected(teamId){
- let select=document.getElementById("add-"+teamId);
- if(!select.value){
-  alert("Choose a player first.");
-  return;
- }
- addToTeam(teamId,select.value);
+  });
+
+ });
+
 }
 
 function renderDatabase(){
+
  let container=document.getElementById("database");
  container.innerHTML="";
 
@@ -426,10 +582,12 @@ function renderDatabase(){
  }
 
  data.players.forEach(p=>{
+
   let row=document.createElement("div");
   row.className="database-row";
 
   row.innerHTML=`
+
    <input value="${safe(p.name)}"
     onchange="updatePlayer('${p.id}','name',this.value)"
     aria-label="Player name">
@@ -445,26 +603,40 @@ function renderDatabase(){
     aria-label="Bowling rating">
 
    <select onchange="updatePlayer('${p.id}','role',this.value)">
+
     <option value="batsman" ${p.role==="batsman"?"selected":""}>Batsman</option>
+
     <option value="bowler" ${p.role==="bowler"?"selected":""}>Bowler</option>
+
     <option value="allrounder" ${p.role==="allrounder"?"selected":""}>All-rounder</option>
+
    </select>
 
-   <button class="danger" onclick="deletePlayer('${p.id}')">Delete</button>
+   <button class="danger"
+    onclick="deletePlayer('${p.id}')">
+    Delete
+   </button>
+
   `;
 
   container.appendChild(row);
+
  });
+
 }
 
 function render(){
+
  renderTeams();
  renderDatabase();
+
 }
 
 loadData();
 save();
 render();
 
-</script></body>
+</script>
+
+</body>
 </html>
