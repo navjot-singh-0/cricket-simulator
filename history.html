@@ -1,0 +1,451 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket Simulator | Match Centre</title><style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ padding:15px;
+ background:#101820;
+ color:white;
+ font-family:Arial,sans-serif;
+}
+
+header{
+ text-align:center;
+ padding:18px;
+}
+
+h1,h2{color:#40d98b}
+
+.panel{
+ background:#1c2935;
+ padding:17px;
+ border-radius:12px;
+ margin:16px auto;
+ max-width:1000px;
+}
+
+.match{
+ background:#101820;
+ padding:16px;
+ border-radius:9px;
+ margin:12px 0;
+}
+
+button{
+ padding:11px 16px;
+ border:0;
+ border-radius:6px;
+ background:#40d98b;
+ color:#101820;
+ font-weight:bold;
+ cursor:pointer;
+ margin:5px;
+}
+
+.secondary{
+ background:#405363;
+ color:white;
+}
+
+.small{
+ font-size:12px;
+ color:#aaa;
+}
+
+.result{
+ text-align:center;
+ color:#40d98b;
+ font-size:20px;
+ font-weight:bold;
+ margin:15px;
+}
+
+.score{
+ text-align:center;
+ font-size:28px;
+ font-weight:bold;
+ margin:18px;
+}
+
+table{
+ width:100%;
+ border-collapse:collapse;
+ margin:12px 0;
+ font-size:13px;
+}
+
+th,td{
+ padding:10px 6px;
+ text-align:center;
+ border-bottom:1px solid #405363;
+}
+
+th{color:#40d98b}
+
+td:first-child,th:first-child{
+ text-align:left;
+}
+
+details{margin:15px 0}
+
+.ball{
+ display:inline-block;
+ background:#101820;
+ border-radius:5px;
+ padding:7px;
+ margin:3px;
+ font-size:12px;
+}
+
+.status{
+ color:#40d98b;
+ font-weight:bold;
+}
+
+.hidden{display:none}
+
+@media(max-width:600px){
+ table{font-size:11px}
+ th,td{padding:8px 4px}
+}
+</style></head><body><header>
+<h1>🏏 MATCH CENTRE</h1>
+<p>Cricket Simulator | Match History</p>
+<button onclick="location.href='engine.html'">
+OPEN MATCH ENGINE
+</button>
+</header><section class="panel"><h2>Match History</h2><div>
+<button onclick="filterMatches('all')">ALL MATCHES</button>
+<button onclick="filterMatches('Completed')">COMPLETED</button>
+<button onclick="filterMatches('Created')">UPCOMING</button>
+</div><div id="matches">Loading matches...</div></section><section class="panel hidden" id="scorecard"><button class="secondary" onclick="closeScorecard()">
+← BACK TO MATCHES
+</button><div id="matchHeader"></div>
+<div id="result"></div>
+<div id="innings"></div></section><script>
+
+const MATCH_KEY="cricketSimulatorMatches";
+
+let matches=[];
+let currentFilter="all";
+
+function loadData(){
+
+ try{
+  matches=JSON.parse(
+   localStorage.getItem(MATCH_KEY)||"[]"
+  );
+
+  if(!Array.isArray(matches))matches=[];
+
+ }catch(e){
+  matches=[];
+ }
+
+}
+
+function esc(value){
+
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ })[c]);
+
+}
+
+function filterMatches(filter){
+
+ currentFilter=filter;
+ showMatches();
+
+}
+
+function showMatches(){
+
+ let box=document.getElementById("matches");
+
+ let filtered=matches.map((m,i)=>({m,i}));
+
+ if(currentFilter!=="all"){
+  filtered=filtered.filter(x=>
+   x.m.status===currentFilter
+  );
+ }
+
+ if(filtered.length===0){
+
+  box.innerHTML="<p>No matches found.</p>";
+  return;
+
+ }
+
+ box.innerHTML=filtered.slice().reverse().map(({m,i})=>`
+
+ <div class="match">
+
+  <h3>${esc(m.team1?.name)} vs ${esc(m.team2?.name)}</h3>
+
+  <p>
+   ${esc(m.format||"Unknown format")}
+   |
+   ${esc(m.date||"Date not specified")}
+  </p>
+
+  <p class="small">
+   Venue: ${esc(m.venue||"Not specified")}
+  </p>
+
+  <p class="small">
+   Tournament: ${esc(m.tournament||"Standalone match")}
+  </p>
+
+  <p class="status">
+   ${esc(m.status||"Unknown status")}
+  </p>
+
+  ${
+   m.result
+   ? `
+    <p class="result">${esc(m.result.resultText)}</p>
+    <button onclick="viewScorecard(${i})">
+     VIEW SCORECARD
+    </button>
+   `
+   : `
+    <p class="small">Match has not been played yet.</p>
+    <button onclick="location.href='engine.html'">
+     OPEN MATCH ENGINE
+    </button>
+   `
+  }
+
+ </div>
+
+ `).join("");
+
+}
+
+function viewScorecard(index){
+
+ let m=matches[index];
+
+ if(!m || !m.result)return;
+
+ let r=m.result;
+
+ document.getElementById("scorecard").classList.remove("hidden");
+
+ document.getElementById("matchHeader").innerHTML=`
+
+ <h2>${esc(m.team1.name)} vs ${esc(m.team2.name)}</h2>
+
+ <p class="small">
+ ${esc(m.format)}
+ |
+ ${esc(m.date||"Date not specified")}
+ </p>
+
+ <p class="small">
+ Venue: ${esc(m.venue||"Not specified")}
+ </p>
+
+ <p class="small">
+ Tournament: ${esc(m.tournament||"Standalone match")}
+ </p>
+
+ `;
+
+ document.getElementById("result").innerHTML=`
+ <div class="result">
+ ${esc(r.resultText)}
+ </div>
+ `;
+
+ document.getElementById("innings").innerHTML=
+ renderInnings(r.innings1)+
+ renderInnings(r.innings2);
+
+ document.getElementById("scorecard").scrollIntoView({
+  behavior:"smooth"
+ });
+
+}
+
+function renderInnings(inn){
+
+ if(!inn)return "";
+
+ let batting=Object.values(inn.batterStats||{});
+ let bowling=Object.values(inn.bowlerStats||{});
+
+ let wickets=inn.fallOfWickets||[];
+ let commentary=inn.commentary||[];
+
+ return `
+
+ <hr>
+
+ <h2>${esc(inn.team)}</h2>
+
+ <div class="score">
+
+ ${inn.runs}/${inn.wickets}
+
+ <div class="small">
+ ${esc(inn.overs||"")}
+ |
+ Extras: ${Number(inn.extras||0)}
+ </div>
+
+ </div>
+
+ <h3>Batting Scorecard</h3>
+
+ <div style="overflow-x:auto">
+
+ <table>
+
+ <tr>
+  <th>Batter</th>
+  <th>Runs</th>
+  <th>Balls</th>
+  <th>4s</th>
+  <th>6s</th>
+  <th>SR</th>
+ </tr>
+
+ ${batting.map(p=>{
+
+  let status=p.out?"OUT":p.faced?"NOT OUT":"DNB";
+
+  let sr=p.balls?
+   (p.runs/p.balls*100).toFixed(2):"0.00";
+
+  return `
+
+  <tr>
+   <td>
+    ${esc(p.name)}
+    <span class="small">${status}</span>
+   </td>
+   <td>${p.runs}</td>
+   <td>${p.balls}</td>
+   <td>${p.fours}</td>
+   <td>${p.sixes}</td>
+   <td>${sr}</td>
+  </tr>
+
+  `;
+
+ }).join("")}
+
+ </table>
+
+ </div>
+
+ <h3>Bowling Scorecard</h3>
+
+ <div style="overflow-x:auto">
+
+ <table>
+
+ <tr>
+  <th>Bowler</th>
+  <th>Overs</th>
+  <th>Runs</th>
+  <th>Wickets</th>
+  <th>Economy</th>
+ </tr>
+
+ ${bowling.filter(p=>p.balls>0).map(p=>{
+
+  let overs=
+   Math.floor(p.balls/6)+"."+p.balls%6;
+
+  let economy=
+   (p.runs/(p.balls/6)).toFixed(2);
+
+  return `
+
+  <tr>
+   <td>${esc(p.name)}</td>
+   <td>${overs}</td>
+   <td>${p.runs}</td>
+   <td>${p.wickets}</td>
+   <td>${economy}</td>
+  </tr>
+
+  `;
+
+ }).join("")}
+
+ </table>
+
+ </div>
+
+ ${wickets.length?`
+
+ <details>
+
+ <summary>Fall of Wickets</summary>
+
+ ${wickets.map(w=>`
+
+ <p>
+  ${w.wicket}/${w.score}
+  — ${esc(w.batter)}
+ </p>
+
+ `).join("")}
+
+ </details>
+
+ `:""}
+
+ <details>
+
+ <summary>Ball-by-Ball Commentary</summary>
+
+ ${commentary.map(b=>`
+
+ <span class="ball">
+ ${b.over}.${b.ball}
+ |
+ ${esc(b.batter)}
+ :
+ ${esc(b.outcome)}
+ |
+ ${esc(b.score)}
+ </span>
+
+ `).join("")}
+
+ </details>
+
+ `;
+
+}
+
+function closeScorecard(){
+
+ document.getElementById("scorecard").classList.add("hidden");
+
+ window.scrollTo({
+  top:0,
+  behavior:"smooth"
+ });
+
+}
+
+loadData();
+showMatches();
+
+</script></body>
+</html>
