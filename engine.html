@@ -1,486 +1,80 @@
-<!DOCTYPE html><html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cricket Simulator | Match Engine</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;padding:15px;background:#101820;color:white;font-family:Arial,sans-serif}
-header{text-align:center;padding:15px}
-h1,h2{color:#40d98b}
-.panel{background:#1c2935;padding:17px;border-radius:12px;margin:16px auto;max-width:950px}
-button{padding:12px 17px;border:0;border-radius:6px;background:#40d98b;color:#101820;font-weight:bold;cursor:pointer;margin:5px}
-.match{background:#101820;padding:15px;border-radius:8px;margin:12px 0}
-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
-th,td{padding:10px 6px;text-align:center;border-bottom:1px solid #405363}
-th{color:#40d98b}
-td:first-child,th:first-child{text-align:left}
-.score{font-size:27px;font-weight:bold;text-align:center;margin:20px}
-.small{font-size:12px;color:#aaa}
-.result{text-align:center;color:#40d98b;font-size:20px;font-weight:bold}
-details{margin:12px 0}
-.ball{display:inline-block;background:#101820;border-radius:5px;padding:6px;margin:3px;font-size:12px}
-</style>
-</head><body><header>
-<h1>🏏 T20 MATCH ENGINE</h1>
-<p>Automatic Cricket Match Simulation</p>
-</header><section class="panel">
-<h2>Available Matches</h2>
-<div id="matches">Loading matches...</div>
-</section><section class="panel" id="scorecard" style="display:none">
-<div id="matchHeader"></div>
-<div id="result"></div>
-<div id="innings"></div>
-</section><script>
-
-const MATCH_KEY="cricketSimulatorMatches";
-const DB_KEY="cricketSimulatorV2";
-
-let matches=[];
-let database;
-
-function loadData(){
- try{
-  matches=JSON.parse(localStorage.getItem(MATCH_KEY)||"[]");
-  database=JSON.parse(localStorage.getItem(DB_KEY)||"{}");
- }catch(e){
-  matches=[];
-  database={players:[]};
- }
-}
-
-function player(id){
- return database.players.find(p=>p.id===id);
-}
-
-function esc(s){
- return String(s).replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",
-  '"':"&quot;","'":"&#39;"
- })[c]);
-}
-
-function showMatches(){
-
- let box=document.getElementById("matches");
-
- if(matches.length===0){
-  box.innerHTML="<p>No matches available. Create a match in the Match Centre first.</p>";
-  return;
- }
-
- box.innerHTML=matches.map((m,i)=>`
-
- <div class="match">
-  <h3>${esc(m.team1.name)} vs ${esc(m.team2.name)}</h3>
-  <p>${esc(m.format)} | ${esc(m.date||"Date not specified")}</p>
-  <p class="small">Status: ${esc(m.status)}</p>
-
-  ${
-   m.format==="T20" && m.status!=="Completed"
-   ? `<button onclick="playMatch(${i})">PLAY MATCH</button>`
-   : m.format!=="T20"
-   ? `<p class="small">This engine currently supports T20 matches only.</p>`
-   : `<button onclick="showSavedResult(${i})">VIEW SCORECARD</button>`
-  }
- </div>
-
- `).join("");
-
-}
-
-function rand(){
- return Math.random();
-}
-
-function clamp(x,a,b){
- return Math.max(a,Math.min(b,x));
-}
-
-function simulateInnings(battingTeam,bowlingTeam,target){
-
- let batters=battingTeam.players.map(id=>player(id)).filter(Boolean);
- let bowlers=bowlingTeam.players.map(id=>player(id)).filter(Boolean);
-
- let result={
-  team:battingTeam.name,
-  runs:0,
-  wickets:0,
-  balls:0,
-  extras:0,
-  batterStats:{},
-  bowlerStats:{},
-  fallOfWickets:[],
-  commentary:[]
- };
-
- batters.forEach(p=>{
-  result.batterStats[p.id]={
-   name:p.name,runs:0,balls:0,fours:0,sixes:0,out:false
-  };
- });
-
- bowlers.forEach(p=>{
-  result.bowlerStats[p.id]={
-   name:p.name,balls:0,runs:0,wickets:0,maidens:0
-  };
- });
-
- if(batters.length<2||bowlers.length<1){
-  return result;
- }
-
- let striker=0;
- let nonStriker=1;
- let nextBatter=2;
- let bowlerOvers={};
- let previousBowler=null;
-
- let overRuns=0;
- let overWickets=0;
-
- for(let over=0;over<20;over++){
-
-  let available=bowlers.filter(p=>
-   (bowlerOvers[p.id]||0)<4 && p.id!==previousBowler
-  );
-
-  if(available.length===0){
-   available=bowlers.filter(p=>(bowlerOvers[p.id]||0)<4);
-  }
-
-  if(available.length===0)break;
-
-  available.sort((a,b)=>Number(b.bowling)-Number(a.bowling));
-
-  let bowler=available[0];
-
-  let bStats=result.bowlerStats[bowler.id];
-
-  let overStartRuns=result.runs;
-  let overStartWickets=result.wickets;
-
-  for(let ball=0;ball<6;ball++){
-
-   if(result.wickets>=10)break;
-   if(result.balls>=120)break;
-   if(target && result.runs>=target)break;
-
-   let batter=batters[striker];
-   let batStats=result.batterStats[batter.id];
-
-   let batAbility=Number(batter.batting);
-   let bowlAbility=Number(bowler.bowling);
-
-   let advantage=clamp((batAbility-bowlAbility)/10,-0.7,0.7);
-
-   let wicketProbability=clamp(
-    0.035-advantage*0.025+0.005,
-    0.012,0.09
-   );
-
-   let outcome=rand();
-
-   let runs=0;
-   let wicket=false;
-   let extra=0;
-   let legal=true;
-   let description="";
-
-   if(outcome<wicketProbability){
-
-    wicket=true;
-    description="W";
-
-   }else if(outcome<wicketProbability+0.29-advantage*0.07){
-
-    runs=0;
-    description="0";
-
-   }else if(outcome<0.69-advantage*0.05){
-
-    runs=1;
-    description="1";
-
-   }else if(outcome<0.79+advantage*0.015){
-
-    runs=2;
-    description="2";
-
-   }else if(outcome<0.84+advantage*0.025){
-
-    runs=3;
-    description="3";
-
-   }else if(outcome<0.96+advantage*0.035){
-
-    runs=4;
-    description="4";
-
-   }else{
-
-    runs=6;
-    description="6";
-
-   }
-
-   // Occasional extras.
-   if(!wicket && rand()<0.025){
-    extra=1;
-    legal=false;
-    description="WD";
-   }
-
-   if(!wicket && rand()<0.012){
-    extra=1;
-    legal=false;
-    description="NB";
-   }
-
-   result.runs+=runs+extra;
-   result.extras+=extra;
-   overRuns+=runs+extra;
-
-   bStats.runs+=runs+extra;
-
-   if(legal){
-    result.balls++;
-    bStats.balls++;
-    batStats.balls++;
-    bStats.balls;
-   }
-
-   if(runs===4)batStats.fours++;
-   if(runs===6)batStats.sixes++;
-
-   batStats.runs+=runs;
-
-   if(wicket){
-
-    result.wickets++;
-    batStats.out=true;
-    bStats.wickets++;
-    overWickets++;
-
-    result.fallOfWickets.push({
-     score:result.runs,
-     wicket:result.wickets,
-     batter:batter.name
-    });
-
-    description="W";
-
-    if(nextBatter<batters.length){
-     striker=nextBatter;
-     nextBatter++;
-    }
-
-   }
-
-   if(runs%2===1 && !wicket){
-    [striker,nonStriker]=[nonStriker,striker];
-   }
-
-   if(legal){
-    if(result.balls%6===0){
-     [striker,nonStriker]=[nonStriker,striker];
-    }
-   }
-
-   result.commentary.push({
-    over:over+1,
-    ball:ball+1,
-    batter:batter.name,
-    bowler:bowler.name,
-    outcome:description,
-    score:result.runs+"/"+result.wickets
-   });
-
-   if(target && result.runs>=target)break;
-
-  }
-
-  let legalBallsThisOver=bStats.balls%6;
-
-  // Count completed overs from this bowler's legal deliveries.
-  let completed=Math.floor(bStats.balls/6);
-  bowlerOvers[bowler.id]=completed;
-
-  previousBowler=bowler.id;
-
-  if(overStartRuns===result.runs && overStartWickets===result.wickets){
-   bStats.maidens++;
-  }
-
-  if(result.wickets>=10 || (target && result.runs>=target))break;
-
- }
-
- result.overs=Math.floor(result.balls/6)+"."+(result.balls%6);
- return result;
-
-}
-
-function playMatch(index){
-
- let m=matches[index];
-
- if(m.format!=="T20"){
-  alert("Only T20 simulation is currently available.");
-  return;
- }
-
- if(m.status==="Completed"){
-  showSavedResult(index);
-  return;
- }
-
- if(!confirm("Simulate this T20 match?"))return;
-
- let firstBatting,firstBowling;
-
- if(m.toss.decision==="bat"){
-  firstBatting=m.toss.winner===m.team1.id?m.team1:m.team2;
-  firstBowling=firstBatting.id===m.team1.id?m.team2:m.team1;
- }else{
-  firstBowling=m.toss.winner===m.team1.id?m.team1:m.team2;
-  firstBatting=firstBowling.id===m.team1.id?m.team2:m.team1;
- }
-
- let innings1=simulateInnings(firstBatting,firstBowling,null);
-
- let innings2=simulateInnings(
-  firstBowling,
-  firstBatting,
-  innings1.runs+1
- );
-
- let winner;
- let resultText;
-
- if(innings2.runs>innings1.runs){
-  winner=firstBowling.name;
-  resultText=winner+" won by "+(10-innings2.wickets)+" wickets";
- }else if(innings1.runs>innings2.runs){
-  winner=firstBatting.name;
-  resultText=winner+" won by "+(innings1.runs-innings2.runs)+" runs";
- }else{
-  winner=null;
-  resultText="Match tied";
- }
-
- m.status="Completed";
- m.result={
-  innings1,
-  innings2,
-  winner,
-  resultText
- };
-
- localStorage.setItem(MATCH_KEY,JSON.stringify(matches));
-
- showSavedResult(index);
- showMatches();
-
-}
-
-function showSavedResult(index){
-
- let m=matches[index];
-
- if(!m.result)return;
-
- let r=m.result;
-
- document.getElementById("scorecard").style.display="block";
-
- document.getElementById("matchHeader").innerHTML=`
- <h2>${esc(m.team1.name)} vs ${esc(m.team2.name)}</h2>
- <p class="small">${esc(m.format)} | ${esc(m.venue||"Venue not specified")}</p>
- `;
-
- document.getElementById("result").innerHTML=`
- <div class="result">${esc(r.resultText)}</div>
- `;
-
- document.getElementById("innings").innerHTML=
- renderInnings(r.innings1)+renderInnings(r.innings2);
-
- window.scrollTo({
-  top:document.getElementById("scorecard").offsetTop,
-  behavior:"smooth"
- });
-
-}
-
-function renderInnings(inn){
-
- let batting=Object.values(inn.batterStats);
- let bowling=Object.values(inn.bowlerStats);
-
- return `
-
- <h2>${esc(inn.team)}</h2>
-
- <div class="score">
- ${inn.runs}/${inn.wickets}
- <div class="small">${inn.overs} overs | Extras: ${inn.extras}</div>
- </div>
-
- <h3>Batting</h3>
-
- <div style="overflow-x:auto">
- <table>
- <tr><th>Batter</th><th>Runs</th><th>Balls</th><th>4s</th><th>6s</th><th>SR</th></tr>
-
- ${batting.map(p=>`
- <tr>
- <td>${esc(p.name)} ${p.out?"":"*"} ${p.out?"":"(not out)"}</td>
- <td>${p.runs}</td>
- <td>${p.balls}</td>
- <td>${p.fours}</td>
- <td>${p.sixes}</td>
- <td>${p.balls?(p.runs/p.balls*100).toFixed(1):"0.0"}</td>
- </tr>
- `).join("")}
-
- </table>
- </div>
-
- <h3>Bowling</h3>
-
- <div style="overflow-x:auto">
- <table>
- <tr><th>Bowler</th><th>Overs</th><th>Runs</th><th>Wickets</th><th>Economy</th></tr>
-
- ${bowling.map(p=>`
- <tr>
- <td>${esc(p.name)}</td>
- <td>${Math.floor(p.balls/6)}.${p.balls%6}</td>
- <td>${p.runs}</td>
- <td>${p.wickets}</td>
- <td>${p.balls?(p.runs/(p.balls/6)).toFixed(2):"0.00"}</td>
- </tr>
- `).join("")}
-
- </table>
- </div>
-
- <details>
- <summary>Ball-by-ball commentary</summary>
- ${inn.commentary.map(b=>`
- <span class="ball">
- ${b.over}.${b.ball} ${esc(b.batter)}: ${esc(b.outcome)}
- </span>
- `).join("")}
- </details>
-
- `;
-
-}
-
-loadData();
-showMatches();
-
-</script></body>
-</html>
+🏏 T20 MATCH ENGINE
+Automatic Cricket Match Simulation
+
+Available Matches
+Super Challengers vs Crimson Panthers
+T20 | 2026-12-17
+
+Status: Completed
+
+VIEW SCORECARD
+Super Challengers vs Crimson Panthers
+T20 | 2026-12-17
+
+Status: Completed
+
+VIEW SCORECARD
+Super Challengers vs Crimson Panthers
+T20 | Venue not specified
+
+Crimson Panthers won by 6 wickets
+Super Challengers
+146/2
+19.5 overs | Extras: 1
+Batting
+Batter	Runs	Balls	4s	6s	SR
+Rahul Choprahh	71	51	6	3	139.2
+Rohan Thakur	3	4	0	0	75.0
+Aryan Kumar * (not out)	62	56	6	0	110.7
+Harsh Patel * (not out)	9	8	1	0	112.5
+Dev Malhotra * (not out)	0	0	0	0	0.0
+Ravi Nair * (not out)	0	0	0	0	0.0
+Rohan Bhatia * (not out)	0	0	0	0	0.0
+Aman Patel * (not out)	0	0	0	0	0.0
+Shivam Singh * (not out)	0	0	0	0	0.0
+Rahul Gill * (not out)	0	0	0	0	0.0
+Harsh Rana * (not out)	0	0	0	0	0.0
+Bowling
+Bowler	Overs	Runs	Wickets	Economy
+Manav Rana	1.0	7	0	7.00
+Rishabh Malhotra	4.5	31	0	6.41
+Rajat Nair	0.0	0	0	0.00
+Varun Kumar	4.0	40	0	10.00
+Varun Kapoor	0.0	0	0	0.00
+Ravi Chauhan	0.0	0	0	0.00
+Aarav Yadav	4.0	33	0	8.25
+Aryan Chopra	2.0	12	1	6.00
+Ankit Mishra	4.0	23	1	5.75
+Dhruv Verma	0.0	0	0	0.00
+Aakash Chauhan	0.0	0	0	0.00
+Ball-by-ball commentary
+Crimson Panthers
+148/4
+18.0 overs | Extras: 2
+Batting
+Batter	Runs	Balls	4s	6s	SR
+Manav Rana	28	24	3	0	116.7
+Rishabh Malhotra	23	10	4	0	230.0
+Rajat Nair	3	5	0	0	60.0
+Varun Kumar	11	5	2	0	220.0
+Varun Kapoor * (not out)	59	44	5	1	134.1
+Ravi Chauhan * (not out)	22	20	1	1	110.0
+Aarav Yadav * (not out)	0	0	0	0	0.0
+Aryan Chopra * (not out)	0	0	0	0	0.0
+Ankit Mishra * (not out)	0	0	0	0	0.0
+Dhruv Verma * (not out)	0	0	0	0	0.0
+Aakash Chauhan * (not out)	0	0	0	0	0.0
+Bowling
+Bowler	Overs	Runs	Wickets	Economy
+Rahul Choprahh	0.0	0	0	0.00
+Rohan Thakur	0.0	0	0	0.00
+Aryan Kumar	4.5	42	3	8.69
+Harsh Patel	0.0	0	0	0.00
+Dev Malhotra	4.0	30	1	7.50
+Ravi Nair	4.5	45	0	9.31
+Rohan Bhatia	0.2	6	0	18.00
+Aman Patel	4.0	25	0	6.25
+Shivam Singh	0.0	0	0	0.00
+Rahul Gill	0.0	0	0	0.00
+Harsh Rana	0.0	0	0	0.00
+Ball-by-ball commentary
