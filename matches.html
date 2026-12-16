@@ -1,0 +1,384 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket Simulator | Matches</title><style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;background:#101820;color:white;font-family:Arial}
+header{text-align:center;padding:15px}
+h1,h2{color:#40d98b}
+.panel{background:#1c2935;padding:18px;border-radius:12px;margin:16px auto;max-width:850px}
+label{display:block;margin-top:13px;margin-bottom:6px;color:#bbb}
+input,select{width:100%;padding:11px;background:#101820;color:white;border:1px solid #405363;border-radius:6px}
+button{padding:12px 16px;border:0;border-radius:6px;margin-top:12px;font-weight:bold;cursor:pointer}
+.primary{background:#40d98b;color:#101820}
+.secondary{background:#405363;color:white}
+.danger{background:#b83b48;color:white}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.player-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:12px}
+.player-option{background:#101820;padding:9px;border-radius:6px;display:flex;align-items:center;gap:8px}
+.player-option input{width:auto}
+.player-option label{margin:0;color:white}
+.match-card{background:#101820;padding:13px;margin:12px 0;border-radius:8px;border-left:4px solid #40d98b}
+.small{font-size:12px;color:#aaa}
+#status{text-align:center;color:#40d98b;margin:15px}
+</style></head><body><header>
+<h1>🏏 MATCH CENTRE</h1>
+<p>Create and manage cricket matches</p>
+</header><section class="panel"><h2>Create New Match</h2><div class="form-grid"><div>
+<label>Match Format</label>
+<select id="format">
+<option>T20</option>
+<option>ODI</option>
+<option>Test</option>
+</select>
+</div><div>
+<label>Team 1</label>
+<select id="team1" onchange="loadTeams()"></select>
+</div><div>
+<label>Team 2</label>
+<select id="team2" onchange="loadTeams()"></select>
+</div><div>
+<label>Venue</label>
+<input id="venue" placeholder="Ground name (optional)">
+</div><div>
+<label>Tournament</label>
+<input id="tournament" placeholder="Tournament name (optional)">
+</div><div>
+<label>Date</label>
+<input id="date" type="date">
+</div></div><hr><h2>Playing XI</h2>
+<p class="small">Select exactly 11 players for each team.</p><h3 id="team1Title">Team 1</h3>
+<div id="xi1" class="player-list"></div><h3 id="team2Title">Team 2</h3>
+<div id="xi2" class="player-list"></div><hr><h2>Captains</h2><div class="form-grid">
+<div>
+<label>Team 1 Captain</label>
+<select id="captain1"></select>
+</div><div>
+<label>Team 2 Captain</label>
+<select id="captain2"></select>
+</div>
+</div><hr><h2>Toss</h2><label>Toss Winner</label>
+<select id="tossWinner"></select>
+
+<button class="secondary" onclick="randomToss()">Random Toss</button>
+
+<label>Decision</label>
+<select id="decision">
+
+<option value="bat">Bat first</option>
+<option value="bowl">Bowl first</option>
+</select><br><button class="primary" onclick="createMatch()">CREATE MATCH</button>
+
+<div id="status"></div></section><section class="panel">
+<h2>Match Database</h2>
+<div id="matchList"></div>
+</section><script>
+
+const DB_KEY="cricketSimulatorV2";
+const MATCH_KEY="cricketSimulatorMatches";
+
+let database;
+let matches=[];
+
+function loadDatabase(){
+
+ let raw=localStorage.getItem(DB_KEY);
+
+ if(!raw){
+  alert("Player database not found. Open the main simulator first.");
+  return false;
+ }
+
+ try{
+  database=JSON.parse(raw);
+  return true;
+ }catch(e){
+  alert("Could not read player database.");
+  return false;
+ }
+
+}
+
+function getTeam(id){
+ return database.teams.find(t=>t.id===id);
+}
+
+function getPlayer(id){
+ return database.players.find(p=>p.id===id);
+}
+
+function selectedPlayers(containerId){
+
+ return Array.from(
+  document.querySelectorAll("#"+containerId+" input:checked")
+ ).map(x=>x.value);
+
+}
+
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+function initialise(){
+
+ if(!loadDatabase())return;
+
+ try{
+  matches=JSON.parse(localStorage.getItem(MATCH_KEY)||"[]");
+  if(!Array.isArray(matches))matches=[];
+ }catch(e){
+  matches=[];
+ }
+
+ let options=database.teams.map(t=>
+  `<option value="${t.id}">${escapeHTML(t.name)}</option>`
+ ).join("");
+
+ document.getElementById("team1").innerHTML=options;
+ document.getElementById("team2").innerHTML=options;
+
+ if(database.teams.length>1){
+  document.getElementById("team2").selectedIndex=1;
+ }
+
+ loadTeams();
+ renderMatches();
+
+}
+
+function loadTeams(){
+
+ if(!database)return;
+
+ let id1=document.getElementById("team1").value;
+ let id2=document.getElementById("team2").value;
+
+ let t1=getTeam(id1);
+ let t2=getTeam(id2);
+
+ if(!t1||!t2)return;
+
+ document.getElementById("team1Title").textContent=t1.name;
+ document.getElementById("team2Title").textContent=t2.name;
+
+ renderXI(t1,"xi1");
+ renderXI(t2,"xi2");
+
+ fillCaptain(t1,"captain1");
+ fillCaptain(t2,"captain2");
+
+ document.getElementById("tossWinner").innerHTML=`
+ <option value="${t1.id}">${escapeHTML(t1.name)}</option>
+ <option value="${t2.id}">${escapeHTML(t2.name)}</option>
+ `;
+
+}
+
+function renderXI(team,containerId){
+
+ let container=document.getElementById(containerId);
+
+ container.innerHTML=team.playerIds.map(pid=>{
+
+  let p=getPlayer(pid);
+  if(!p)return "";
+
+  return `
+   <div class="player-option">
+    <input type="checkbox" value="${p.id}"
+     id="${containerId}-${p.id}"
+     onchange="limitXI('${containerId}')">
+    <label for="${containerId}-${p.id}">
+     ${escapeHTML(p.name)}
+    </label>
+   </div>
+  `;
+
+ }).join("");
+
+}
+
+function limitXI(containerId){
+
+ let checked=selectedPlayers(containerId);
+
+ if(checked.length>11){
+  let boxes=document.querySelectorAll("#"+containerId+" input:checked");
+  boxes[boxes.length-1].checked=false;
+  alert("A playing XI can contain only 11 players.");
+ }
+
+}
+
+function fillCaptain(team,elementId){
+
+ let select=document.getElementById(elementId);
+
+ select.innerHTML=team.playerIds.map(pid=>{
+
+  let p=getPlayer(pid);
+  if(!p)return "";
+
+  return `<option value="${pid}">${escapeHTML(p.name)}</option>`;
+
+ }).join("");
+
+ if(team.captainId&&team.playerIds.includes(team.captainId)){
+  select.value=team.captainId;
+ }
+
+}
+
+function randomToss(){
+
+ let winner=Math.random()<0.5
+  ?document.getElementById("team1").value
+  :document.getElementById("team2").value;
+
+ document.getElementById("tossWinner").value=winner;
+
+ document.getElementById("status").textContent="Toss completed!";
+
+}
+
+function createMatch(){
+
+ let team1=getTeam(document.getElementById("team1").value);
+ let team2=getTeam(document.getElementById("team2").value);
+
+ if(!team1||!team2){
+  alert("Select both teams.");
+  return;
+ }
+
+ if(team1.id===team2.id){
+  alert("A team cannot play against itself.");
+  return;
+ }
+
+ let xi1=selectedPlayers("xi1");
+ let xi2=selectedPlayers("xi2");
+
+ if(xi1.length!==11||xi2.length!==11){
+  alert("Select exactly 11 players for each team.");
+  return;
+ }
+
+ let captain1=document.getElementById("captain1").value;
+ let captain2=document.getElementById("captain2").value;
+
+ if(!xi1.includes(captain1)||!xi2.includes(captain2)){
+  alert("Each captain must be included in their playing XI.");
+  return;
+ }
+
+ let tossWinner=document.getElementById("tossWinner").value;
+
+ let tossTeam=getTeam(tossWinner);
+
+ if(!tossTeam||![team1.id,team2.id].includes(tossWinner)){
+  alert("Invalid toss winner.");
+  return;
+ }
+
+ let match={
+
+  id:"match_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),
+
+  format:document.getElementById("format").value,
+
+  team1:{
+   id:team1.id,
+   name:team1.name,
+   players:xi1,
+   captain:captain1
+  },
+
+  team2:{
+   id:team2.id,
+   name:team2.name,
+   players:xi2,
+   captain:captain2
+  },
+
+  toss:{
+   winner:tossWinner,
+   decision:document.getElementById("decision").value
+  },
+
+  venue:document.getElementById("venue").value.trim(),
+  tournament:document.getElementById("tournament").value.trim(),
+  date:document.getElementById("date").value,
+
+  status:"Created",
+  createdAt:new Date().toISOString()
+
+ };
+
+ matches.push(match);
+
+ localStorage.setItem(MATCH_KEY,JSON.stringify(matches));
+
+ document.getElementById("status").textContent="✓ Match created successfully!";
+
+ renderMatches();
+
+}
+
+function renderMatches(){
+
+ let container=document.getElementById("matchList");
+
+ if(matches.length===0){
+  container.innerHTML="<p class='small'>No matches created yet.</p>";
+  return;
+ }
+
+ container.innerHTML=matches.map((m,index)=>{
+
+  let winner=m.toss.winner===m.team1.id?m.team1.name:m.team2.name;
+
+  return `
+   <div class="match-card">
+
+    <h3>${escapeHTML(m.team1.name)} vs ${escapeHTML(m.team2.name)}</h3>
+
+    <p>${escapeHTML(m.format)} | ${escapeHTML(m.date||"Date not specified")}</p>
+
+    <p class="small">Venue: ${escapeHTML(m.venue||"Not specified")}</p>
+
+    <p class="small">Tournament: ${escapeHTML(m.tournament||"Standalone match")}</p>
+
+    <p class="small">Toss: ${escapeHTML(winner)} won and elected to ${escapeHTML(m.toss.decision)}</p>
+
+    <p class="small">Status: ${escapeHTML(m.status)}</p>
+
+    <button class="danger" onclick="deleteMatch(${index})">Delete match</button>
+
+   </div>
+  `;
+
+ }).join("");
+
+}
+
+function deleteMatch(index){
+
+ if(!confirm("Delete this match?"))return;
+
+ matches.splice(index,1);
+
+ localStorage.setItem(MATCH_KEY,JSON.stringify(matches));
+
+ renderMatches();
+
+}
+
+initialise();
+
+</script></body>
+</html>
