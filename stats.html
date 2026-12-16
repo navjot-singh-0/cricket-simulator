@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket Simulator | Career Statistics</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ padding:15px;
+ background:#101820;
+ color:white;
+ font-family:Arial,sans-serif;
+}
+
+header{text-align:center;padding:18px}
+
+h1,h2,h3{color:#40d98b}
+
+.panel{
+ background:#1c2935;
+ padding:17px;
+ border-radius:12px;
+ margin:16px auto;
+ max-width:1000px;
+}
+
+button{
+ padding:11px 15px;
+ border:0;
+ border-radius:6px;
+ background:#40d98b;
+ color:#101820;
+ font-weight:bold;
+ cursor:pointer;
+ margin:4px;
+}
+
+button.active{background:white}
+
+input{
+ width:100%;
+ padding:13px;
+ border:0;
+ border-radius:7px;
+ background:#101820;
+ color:white;
+ margin:10px 0;
+}
+
+.player{
+ background:#101820;
+ padding:13px;
+ border-radius:8px;
+ margin:8px 0;
+ cursor:pointer;
+}
+
+.player:hover{border:1px solid #40d98b}
+
+.small{font-size:12px;color:#aaa}
+
+.grid{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:10px;
+}
+
+.stat{
+ background:#101820;
+ padding:13px;
+ border-radius:8px;
+}
+
+.stat strong{
+ display:block;
+ color:#40d98b;
+ font-size:21px;
+ margin-top:6px;
+}
+
+table{
+ width:100%;
+ border-collapse:collapse;
+ margin:12px 0;
+ font-size:13px;
+}
+
+th,td{
+ padding:10px 6px;
+ text-align:center;
+ border-bottom:1px solid #405363;
+}
+
+th{color:#40d98b}
+
+td:first-child,th:first-child{text-align:left}
+
+.hidden{display:none}
+
+@media(max-width:600px){
+ .grid{grid-template-columns:1fr}
+ table{font-size:11px}
+ th,td{padding:8px 4px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🏏 CAREER STATISTICS</h1>
+<p>Cricket Simulator | Player Records</p>
+
+<button onclick="location.href='index.html'">
+TEAMS
+</button>
+
+<button onclick="location.href='engine.html'">
+MATCH ENGINE
+</button>
+
+<button onclick="location.href='history.html'">
+MATCH CENTRE
+</button>
+</header>
+
+<section class="panel">
+
+<h2>Player Directory</h2>
+
+<input
+ id="search"
+ placeholder="Search player..."
+ oninput="showPlayers()"
+>
+
+<div id="playerList"></div>
+
+</section>
+
+<section class="panel hidden" id="profile">
+
+<button onclick="closeProfile()">← BACK TO PLAYERS</button>
+
+<h2 id="playerName"></h2>
+
+<p class="small" id="playerRole"></p>
+
+<h3>Select Format</h3>
+
+<div>
+<button id="T20" onclick="selectFormat('T20')">T20</button>
+<button id="ODI" onclick="selectFormat('ODI')">ODI</button>
+<button id="Test" onclick="selectFormat('Test')">TEST</button>
+</div>
+
+<div id="statistics"></div>
+
+</section>
+
+<script>
+
+const DB_KEY="cricketSimulatorV2";
+const STATS_KEY="cricketSimulatorCareerStats";
+
+let database={players:[]};
+let careerStats={};
+let selectedPlayer=null;
+let selectedFormat="T20";
+
+function loadData(){
+
+ try{
+
+  database=JSON.parse(
+   localStorage.getItem(DB_KEY)||'{"players":[]}'
+  );
+
+  careerStats=JSON.parse(
+   localStorage.getItem(STATS_KEY)||"{}"
+  );
+
+ }catch(e){
+
+  database={players:[]};
+  careerStats={};
+
+ }
+
+}
+
+function esc(value){
+
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ })[c]);
+
+}
+
+function showPlayers(){
+
+ let search=document.getElementById("search").value.toLowerCase();
+
+ let players=(database.players||[]).filter(p=>
+  p.name.toLowerCase().includes(search)
+ );
+
+ let box=document.getElementById("playerList");
+
+ if(players.length===0){
+
+  box.innerHTML="<p>No players found.</p>";
+  return;
+
+ }
+
+ box.innerHTML=players.map(p=>`
+
+ <div class="player" onclick="openProfile('${esc(p.id)}')">
+
+  <strong>${esc(p.name)}</strong>
+
+  <p class="small">
+   ${esc(p.role||"Player")}
+   |
+   Batting: ${esc(p.batting)}
+   |
+   Bowling: ${esc(p.bowling)}
+  </p>
+
+ </div>
+
+ `).join("");
+
+}
+
+function openProfile(id){
+
+ selectedPlayer=id;
+
+ let p=(database.players||[]).find(x=>x.id===id);
+
+ if(!p)return;
+
+ document.getElementById("profile").classList.remove("hidden");
+
+ document.getElementById("playerName").textContent=p.name;
+
+ document.getElementById("playerRole").textContent=
+  (p.role||"Player")+" | Batting: "+p.batting+" | Bowling: "+p.bowling;
+
+ selectFormat("T20");
+
+ document.getElementById("profile").scrollIntoView({
+  behavior:"smooth"
+ });
+
+}
+
+function closeProfile(){
+
+ document.getElementById("profile").classList.add("hidden");
+
+}
+
+function selectFormat(format){
+
+ selectedFormat=format;
+
+ ["T20","ODI","Test"].forEach(f=>{
+  document.getElementById(f).classList.toggle("active",f===format);
+ });
+
+ renderStatistics();
+
+}
+
+function statBox(label,value){
+
+ return `
+ <div class="stat">
+  <span class="small">${label}</span>
+  <strong>${value}</strong>
+ </div>
+ `;
+
+}
+
+function renderStatistics(){
+
+ let s=careerStats[selectedPlayer];
+
+ let box=document.getElementById("statistics");
+
+ if(!s || !s[selectedFormat]){
+
+  box.innerHTML="<p>No statistics available.</p>";
+  return;
+
+ }
+
+ let f=s[selectedFormat];
+
+ let b=f.batting;
+ let w=f.bowling;
+
+ let average=b.innings-b.notOuts>0?
+  (b.runs/(b.innings-b.notOuts)).toFixed(2):"0.00";
+
+ let strikeRate=b.balls?
+  (b.runs/b.balls*100).toFixed(2):"0.00";
+
+ let bowlingAverage=w.wickets?
+  (w.runs/w.wickets).toFixed(2):"—";
+
+ let economy=w.balls?
+  (w.runs/(w.balls/6)).toFixed(2):"0.00";
+
+ let bowlingOvers=
+  Math.floor(w.balls/6)+"."+w.balls%6;
+
+ let bestBowling=w.bestRuns===null?
+  "—":w.bestWickets+"/"+w.bestRuns;
+
+ box.innerHTML=`
+
+ <h3>${selectedFormat} Batting</h3>
+
+ <div class="grid">
+
+ ${statBox("Matches",f.matches)}
+ ${statBox("Innings",b.innings)}
+ ${statBox("Not Outs",b.notOuts)}
+ ${statBox("Runs",b.runs)}
+ ${statBox("Highest Score",b.highestScore)}
+ ${statBox("Average",average)}
+ ${statBox("Strike Rate",strikeRate)}
+ ${statBox("Balls Faced",b.balls)}
+ ${statBox("Fours",b.fours)}
+ ${statBox("Sixes",b.sixes)}
+ ${statBox("15+ Scores",b.milestone15)}
+ ${statBox("30+ Scores",b.milestone30)}
+ ${statBox("Half Centuries",b.fifties)}
+ ${statBox("Centuries",b.hundreds)}
+ ${statBox("Ducks",b.ducks)}
+
+ </div>
+
+ <h3>${selectedFormat} Bowling</h3>
+
+ <div class="grid">
+
+ ${statBox("Innings",w.innings)}
+ ${statBox("Overs",bowlingOvers)}
+ ${statBox("Runs Conceded",w.runs)}
+ ${statBox("Wickets",w.wickets)}
+ ${statBox("Average",bowlingAverage)}
+ ${statBox("Economy",economy)}
+ ${statBox("2+ Wicket Hauls",w.twoWickets)}
+ ${statBox("3+ Wicket Hauls",w.threeWickets)}
+ ${statBox("4+ Wicket Hauls",w.fourWickets)}
+ ${statBox("5+ Wicket Hauls",w.fiveWickets)}
+ ${statBox("Best Bowling",bestBowling)}
+
+ </div>
+
+ <h3>Match Records</h3>
+
+ <div class="grid">
+
+ ${statBox("Matches",f.matches)}
+ ${statBox("Wins",f.wins)}
+ ${statBox("Losses",f.losses)}
+ ${statBox("Ties",f.ties)}
+ ${statBox("Captain Wins",f.captainWins)}
+ ${statBox("Captain Losses",f.captainLosses)}
+ ${statBox("Captain Ties",f.captainTies)}
+
+ </div>
+
+ <h3>Fielding</h3>
+
+ <div class="grid">
+
+ ${statBox("Catches",b.catches)}
+ ${statBox("Stumpings",b.stumpings)}
+
+ </div>
+
+ `;
+
+}
+
+loadData();
+showPlayers();
+
+</script>
+
+</body>
+</html>
