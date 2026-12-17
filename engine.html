@@ -218,12 +218,84 @@ let batters = battingTeam.players
    let batter=batters[striker];
    let batStats=result.batterStats[batter.id];
 
-   let batAbility=Number(batter.batting);
-   let bowlAbility=Number(bowler.bowling);
+let batAbility=Number(batter.batting);
+let bowlAbility=Number(bowler.bowling);
 
-   let advantage=clamp((batAbility-bowlAbility)/10,-0.7,0.7);
+let weights;
+let baseWicket;
 
-let batAbility=Number(batter.batting); let bowlAbility=Number(bowler.bowling);  // Batting ability determines the basic scoring profile. let weights; let baseWicket;  if(batAbility<=3){   // Specialist bowler  weights=[0.42,0.34,0.10,0.01,0.10,0.03];  baseWicket=0.085;  }else if(batAbility<=7){   // Average batsman  weights=[0.31,0.37,0.11,0.01,0.15,0.05];  baseWicket=0.055;  }else{   // Good to elite batsman  weights=[0.23,0.34,0.12,0.01,0.19,0.11];  baseWicket=0.035;  }  // Bowling quality also influences dismissal probability. let wicketProbability=clamp(  baseWicket+  (bowlAbility-7)*0.006-  (batAbility-7)*0.004,  0.015,  0.15 );  // Strong batting attributes improve boundary chances. // Strong bowlers reduce them. let boundaryFactor=clamp(  1+(batAbility-5)*0.07-(bowlAbility-5)*0.04,  0.65,  1.45 );  weights[0]/=boundaryFactor; weights[4]*=boundaryFactor; weights[5]*=boundaryFactor;  // Normalize probabilities. let total=weights.reduce((a,b)=>a+b,0); weights=weights.map(x=>x/total);  let runs=0; let wicket=false; let extra=0; let legal=true; let description="";  if(rand()<wicketProbability){   wicket=true;  description="W";  }else{   let roll=rand();  let cumulative=0;   let outcomes=[0,1,2,3,4,6];   for(let i=0;i<weights.length;i++){    cumulative+=weights[i];    if(roll<cumulative){    runs=outcomes[i];    break;   }   }   description=String(runs);  }
+// Specialist bowler: batting 1–3
+if(batAbility<=3){
+
+ weights=[0.42,0.34,0.10,0.01,0.10,0.03];
+ baseWicket=0.085;
+
+// Average batsman: batting 5–7
+}else if(batAbility<=7){
+
+ weights=[0.31,0.37,0.11,0.01,0.15,0.05];
+ baseWicket=0.055;
+
+// Good to elite batsman: batting above 7
+}else{
+
+ weights=[0.23,0.34,0.12,0.01,0.19,0.11];
+ baseWicket=0.035;
+
+}
+
+let wicketProbability=clamp(
+ baseWicket+
+ (bowlAbility-7)*0.006-
+ (batAbility-7)*0.004,
+ 0.015,
+ 0.15
+);
+
+let boundaryFactor=clamp(
+ 1+(batAbility-5)*0.07-(bowlAbility-5)*0.04,
+ 0.65,
+ 1.45
+);
+
+weights[0]/=boundaryFactor;
+weights[4]*=boundaryFactor;
+weights[5]*=boundaryFactor;
+
+let total=weights.reduce((a,b)=>a+b,0);
+weights=weights.map(x=>x/total);
+
+let runs=0;
+let wicket=false;
+let extra=0;
+let legal=true;
+let description="";
+
+if(rand()<wicketProbability){
+
+ wicket=true;
+ description="W";
+
+}else{
+
+ let roll=rand();
+ let cumulative=0;
+ let outcomes=[0,1,2,3,4,6];
+
+ for(let i=0;i<weights.length;i++){
+
+  cumulative+=weights[i];
+
+  if(roll<cumulative){
+   runs=outcomes[i];
+   break;
+  }
+
+ }
+
+ description=String(runs);
+
+}
    // Occasional wides and no-balls.
    if(!wicket && rand()<0.025){
     extra=1;
