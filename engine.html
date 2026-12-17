@@ -919,7 +919,7 @@ function renderInnings(inn,index,format){
 
  let inningsLabel="";
 
- if(format==="Test"){
+if(!String(format).trim().toLowerCase().includes("test")){
   inningsLabel="Innings "+(index+1);
  }
 
