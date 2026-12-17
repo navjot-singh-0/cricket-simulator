@@ -114,7 +114,24 @@ function oversText(balls){
 
 function simulateInnings(battingTeam,bowlingTeam,target){
 
- let batters=battingTeam.players.map(id=>player(id)).filter(Boolean);
+ let rolePriority = {
+ batsman: 1,
+ batter: 1,
+ allrounder: 2,
+ bowler: 3
+};
+
+let batters = battingTeam.players
+ .map(id=>player(id))
+ .filter(Boolean)
+ .sort((a,b)=>{
+
+  let roleA=String(a.role||"batsman").toLowerCase().replace(/[- ]/g,"");
+  let roleB=String(b.role||"batsman").toLowerCase().replace(/[- ]/g,"");
+
+  return (rolePriority[roleA]||1)-(rolePriority[roleB]||1);
+
+ });
 
  // Only players with bowling roles are eligible.
  let eligibleBowlers=bowlingTeam.players
