@@ -223,41 +223,90 @@ let batters = battingTeam.players
 
    let advantage=clamp((batAbility-bowlAbility)/10,-0.7,0.7);
 
-   let wicketProbability=clamp(
-    0.035-advantage*0.025+0.005,
-    0.012,0.09
-   );
+// Batting advantage against the bowler
+let advantage=clamp(
+ (batAbility-bowlAbility)/8,
+ -1,1
+);
 
-   let outcome=rand();
+// Wicket probability
+let wicketProbability=clamp(
+ 0.055+
+ (5.5-batAbility)*0.009+
+ (bowlAbility-5.5)*0.004+
+ (batAbility<2?0.015:0),
+ 0.025,0.16
+);
 
-   let runs=0;
-   let wicket=false;
-   let extra=0;
-   let legal=true;
-   let description="";
+let outcome=rand();
 
-   if(outcome<wicketProbability){
-    wicket=true;
-    description="W";
-   }else if(outcome<wicketProbability+0.29-advantage*0.07){
-    runs=0;
-    description="0";
-   }else if(outcome<0.69-advantage*0.05){
-    runs=1;
-    description="1";
-   }else if(outcome<0.79+advantage*0.015){
-    runs=2;
-    description="2";
-   }else if(outcome<0.84+advantage*0.025){
-    runs=3;
-    description="3";
-   }else if(outcome<0.96+advantage*0.035){
-    runs=4;
-    description="4";
-   }else{
-    runs=6;
-    description="6";
-   }
+let runs=0;
+let wicket=false;
+let extra=0;
+let legal=true;
+let description="";
+
+// Check for dismissal
+if(outcome<wicketProbability){
+
+ wicket=true;
+ description="W";
+
+}else{
+
+ // Base scoring probabilities
+ let weights=[
+  0.32-advantage*0.10,  // Dot
+  0.38-advantage*0.02,  // Single
+  0.10-advantage*0.01,  // Double
+  0.01,                 // Triple
+  0.13+advantage*0.07,  // Four
+  0.06+advantage*0.06   // Six
+ ];
+
+ // Additional penalty for very weak batters
+ if(batAbility<2){
+
+  weights[0]+=0.04;
+  weights[1]+=0.02;
+  weights[4]-=0.035;
+  weights[5]-=0.025;
+
+ }
+
+ // Normalize probabilities
+ let total=weights.reduce((a,b)=>a+b,0);
+
+ weights=weights.map(x=>x/total);
+
+ // Select scoring outcome
+ let roll=rand();
+ let cumulative=0;
+
+ let scoringOptions=[
+  {runs:0,label:"0"},
+  {runs:1,label:"1"},
+  {runs:2,label:"2"},
+  {runs:3,label:"3"},
+  {runs:4,label:"4"},
+  {runs:6,label:"6"}
+ ];
+
+ for(let i=0;i<weights.length;i++){
+
+  cumulative+=weights[i];
+
+  if(roll<cumulative){
+
+   runs=scoringOptions[i].runs;
+   description=scoringOptions[i].label;
+   break;
+
+  }
+
+ }
+
+}
 
    // Occasional wides and no-balls.
    if(!wicket && rand()<0.025){
