@@ -1,8 +1,10 @@
-<!DOCTYPE html><html lang="en">
+<!DOCTYPE html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cricket Simulator | T20 Engine</title>
+<title>Cricket Simulator | Match Engine</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:15px;background:#101820;color:white;font-family:Arial}
@@ -22,27 +24,37 @@ details{margin:12px 0}
 .ball{display:inline-block;background:#101820;border-radius:5px;padding:6px;margin:3px;font-size:12px}
 </style>
 </head>
-<body><header>
-<h1>🏏 T20 MATCH ENGINE</h1>
-<p>Automatic Cricket Match Simulation</p>
-</header><section class="panel">
+
+<body>
+
+<header>
+<h1>🏏 CRICKET MATCH ENGINE</h1>
+<p>T20 | ODI | Test Match Simulation</p>
+</header>
+
+<section class="panel">
 <h2>Available Matches</h2>
 <div id="matches">Loading matches...</div>
-</section><section class="panel" id="scorecard" style="display:none">
+</section>
+
+<section class="panel" id="scorecard" style="display:none">
 <div id="matchHeader"></div>
 <div id="result"></div>
 <div id="innings"></div>
-</section><script>
+</section>
+
+<script>
+
 const MATCH_KEY="cricketSimulatorMatches";
 const DB_KEY="cricketSimulatorV2";
 
 let matches=[];
-let database;
+let database={players:[]};
 
 function loadData(){
  try{
   matches=JSON.parse(localStorage.getItem(MATCH_KEY)||"[]");
-  database=JSON.parse(localStorage.getItem(DB_KEY)||"{}");
+  database=JSON.parse(localStorage.getItem(DB_KEY)||'{"players":[]}');
  }catch(e){
   matches=[];
   database={players:[]};
@@ -60,30 +72,6 @@ function esc(s){
  })[c]);
 }
 
-function showMatches(){
- let box=document.getElementById("matches");
-
- if(matches.length===0){
-  box.innerHTML="<p>No matches available.</p>";
-  return;
- }
-
- box.innerHTML=matches.map((m,i)=>`
- <div class="match">
-  <h3>${esc(m.team1.name)} vs ${esc(m.team2.name)}</h3>
-  <p>${esc(m.format)} | ${esc(m.date||"Date not specified")}</p>
-  <p class="small">Status: ${esc(m.status)}</p>
-  ${
-   m.format==="T20" && m.status!=="Completed"
-   ? `<button onclick="playMatch(${i})">PLAY MATCH</button>`
-   : m.format==="T20"
-   ? `<button onclick="showSavedResult(${i})">VIEW SCORECARD</button>`
-   : `<p class="small">T20 engine only.</p>`
-  }
- </div>
- `).join("");
-}
-
 function rand(){
  return Math.random();
 }
@@ -92,65 +80,98 @@ function clamp(x,a,b){
  return Math.max(a,Math.min(b,x));
 }
 
-function chooseBowler(bowlers,stats,previousBowler){
- // A bowler must have room for a complete over.
+function roleOf(p){
+ return String(p.role||"batsman")
+  .toLowerCase()
+  .replace(/[- _]/g,"");
+}
+
+function oversText(balls){
+ return Math.floor(balls/6)+"."+balls%6;
+}
+
+function formatRules(format){
+
+ if(format==="T20"){
+  return {maxBalls:120,maxBowlerBalls:24};
+ }
+
+ if(format==="ODI"){
+  return {maxBalls:300,maxBowlerBalls:60};
+ }
+
+ return {maxBalls:720,maxBowlerBalls:720};
+}
+
+function chooseBowler(bowlers,stats,previousBowler,maxBalls){
+
  let available=bowlers.filter(p=>
-  stats[p.id].balls<=18 &&
+  stats[p.id].balls+6<=maxBalls &&
   p.id!==previousBowler
  );
 
  if(available.length===0){
-  available=bowlers.filter(p=>stats[p.id].balls<=18);
+  available=bowlers.filter(p=>
+   stats[p.id].balls+6<=maxBalls
+  );
  }
 
  if(available.length===0)return null;
 
- return available[Math.floor(rand()*available.length)];
+ // Prefer bowlers with fewer overs.
+ available.sort((a,b)=>
+  stats[a.id].balls-stats[b.id].balls
+ );
+
+ let choices=available.filter(p=>
+  stats[p.id].balls<=stats[available[0].id].balls+6
+ );
+
+ return choices[Math.floor(rand()*choices.length)];
 }
 
-function oversText(balls){
- return Math.floor(balls/6)+" overs, "+(balls%6)+" balls";
-}
 
-function simulateInnings(battingTeam,bowlingTeam,target){
+/* -----------------------------
+   INNINGS SIMULATION
+----------------------------- */
 
- let rolePriority = {
- batsman: 1,
- batter: 1,
- allrounder: 2,
- bowler: 3
-};
+function simulateInnings(battingTeam,bowlingTeam,target,format){
 
-let batters = battingTeam.players
- .map(id=>player(id))
- .filter(Boolean)
- .sort((a,b)=>{
+ let rules=formatRules(format);
 
-  let roleA=String(a.role||"batsman").toLowerCase().replace(/[- ]/g,"");
-  let roleB=String(b.role||"batsman").toLowerCase().replace(/[- ]/g,"");
+ let rolePriority={
+  batsman:1,
+  batter:1,
+  allrounder:2,
+  bowler:3
+ };
 
-  return (rolePriority[roleA]||1)-(rolePriority[roleB]||1);
+ let batters=battingTeam.players
+  .map(id=>player(id))
+  .filter(Boolean)
+  .sort((a,b)=>
+   (rolePriority[roleOf(a)]||1)-
+   (rolePriority[roleOf(b)]||1)
+  );
 
- });
-
- // Only players with bowling roles are eligible.
  let eligibleBowlers=bowlingTeam.players
   .map(id=>player(id))
-  .filter(p=>p && (p.role==="bowler" || p.role==="allrounder"));
+  .filter(p=>
+   p && ["bowler","allrounder"].includes(roleOf(p))
+  );
 
- // If more than five are eligible, choose the five best bowling ratings.
  let bowlers=eligibleBowlers
   .sort((a,b)=>Number(b.bowling)-Number(a.bowling))
   .slice(0,5);
 
- if(batters.length<2){
-  throw new Error("The batting team needs at least 2 players.");
+ if(batters.length<11){
+  throw new Error(battingTeam.name+" needs 11 valid players.");
  }
 
  if(bowlers.length<5){
   throw new Error(
-   bowlingTeam.name+" has only "+bowlers.length+
-   " eligible bowlers. Please assign at least five players as Bowler or All-rounder."
+   bowlingTeam.name+
+   " needs at least five players assigned as Bowler or All-rounder."
   );
  }
 
@@ -163,7 +184,9 @@ let batters = battingTeam.players
   batterStats:{},
   bowlerStats:{},
   fallOfWickets:[],
-  commentary:[]
+  commentary:[],
+  allOut:false,
+  limitReached:false
  };
 
  batters.forEach(p=>{
@@ -192,19 +215,22 @@ let batters = battingTeam.players
  let nextBatter=2;
  let previousBowler=null;
 
- for(let over=0;over<20;over++){
+ let maxOvers=Math.floor(rules.maxBalls/6);
 
-  if(result.wickets>=10 || result.balls>=120)break;
+ for(let over=0;over<maxOvers;over++){
+
+  if(result.wickets>=10 || result.balls>=rules.maxBalls)break;
   if(target && result.runs>=target)break;
 
   let bowler=chooseBowler(
    bowlers,
    result.bowlerStats,
-   previousBowler
+   previousBowler,
+   rules.maxBowlerBalls
   );
 
   if(!bowler){
-   throw new Error("No eligible bowler available for the next over.");
+   throw new Error("No eligible bowler available.");
   }
 
   let bStats=result.bowlerStats[bowler.id];
@@ -212,91 +238,111 @@ let batters = battingTeam.players
 
   while(legalBallsThisOver<6){
 
-   if(result.wickets>=10 || result.balls>=120)break;
+   if(result.wickets>=10 || result.balls>=rules.maxBalls)break;
    if(target && result.runs>=target)break;
 
    let batter=batters[striker];
    let batStats=result.batterStats[batter.id];
 
-let batAbility=Number(batter.batting);
-let bowlAbility=Number(bowler.bowling);
+   let batAbility=Number(batter.batting);
+   let bowlAbility=Number(bowler.bowling);
 
-let weights;
-let baseWicket;
+   let weights;
+   let baseWicket;
 
-// Specialist bowler: batting 1–3
-if(batAbility<=3){
+   // Format-specific scoring profiles.
+   if(format==="T20"){
 
- weights=[0.42,0.34,0.10,0.01,0.10,0.03];
- baseWicket=0.085;
+    if(batAbility<=3){
+     weights=[0.42,0.34,0.10,0.01,0.10,0.03];
+     baseWicket=0.085;
+    }else if(batAbility<=7){
+     weights=[0.31,0.37,0.11,0.01,0.15,0.05];
+     baseWicket=0.055;
+    }else{
+     weights=[0.23,0.34,0.12,0.01,0.19,0.11];
+     baseWicket=0.035;
+    }
 
-// Average batsman: batting 5–7
-}else if(batAbility<=7){
+   }else if(format==="ODI"){
 
- weights=[0.31,0.37,0.11,0.01,0.15,0.05];
- baseWicket=0.055;
+    if(batAbility<=3){
+     weights=[0.48,0.34,0.09,0.01,0.07,0.01];
+     baseWicket=0.075;
+    }else if(batAbility<=7){
+     weights=[0.38,0.35,0.10,0.02,0.13,0.02];
+     baseWicket=0.045;
+    }else{
+     weights=[0.30,0.34,0.11,0.02,0.18,0.05];
+     baseWicket=0.032;
+    }
 
-// Good to elite batsman: batting above 7
-}else{
+   }else{
 
- weights=[0.23,0.34,0.12,0.01,0.19,0.11];
- baseWicket=0.035;
+    if(batAbility<=3){
+     weights=[0.60,0.29,0.07,0.01,0.03,0.00];
+     baseWicket=0.060;
+    }else if(batAbility<=7){
+     weights=[0.48,0.32,0.09,0.02,0.08,0.01];
+     baseWicket=0.040;
+    }else{
+     weights=[0.39,0.33,0.10,0.02,0.13,0.03];
+     baseWicket=0.030;
+    }
 
-}
+   }
 
-let wicketProbability=clamp(
- baseWicket+
- (bowlAbility-7)*0.006-
- (batAbility-7)*0.004,
- 0.015,
- 0.15
-);
+   let wicketProbability=clamp(
+    baseWicket+
+    (bowlAbility-7)*0.006-
+    (batAbility-7)*0.004,
+    0.015,
+    0.15
+   );
 
-let boundaryFactor=clamp(
- 1+(batAbility-5)*0.07-(bowlAbility-5)*0.04,
- 0.65,
- 1.45
-);
+   let boundaryFactor=clamp(
+    1+(batAbility-5)*0.07-(bowlAbility-5)*0.04,
+    0.65,
+    1.45
+   );
 
-weights[0]/=boundaryFactor;
-weights[4]*=boundaryFactor;
-weights[5]*=boundaryFactor;
+   weights[0]/=boundaryFactor;
+   weights[4]*=boundaryFactor;
+   weights[5]*=boundaryFactor;
 
-let total=weights.reduce((a,b)=>a+b,0);
-weights=weights.map(x=>x/total);
+   let total=weights.reduce((a,b)=>a+b,0);
+   weights=weights.map(x=>x/total);
 
-let runs=0;
-let wicket=false;
-let extra=0;
-let legal=true;
-let description="";
+   let runs=0;
+   let wicket=false;
+   let extra=0;
+   let legal=true;
+   let description="";
 
-if(rand()<wicketProbability){
+   if(rand()<wicketProbability){
 
- wicket=true;
- description="W";
+    wicket=true;
+    description="W";
 
-}else{
+   }else{
 
- let roll=rand();
- let cumulative=0;
- let outcomes=[0,1,2,3,4,6];
+    let roll=rand();
+    let cumulative=0;
+    let outcomes=[0,1,2,3,4,6];
 
- for(let i=0;i<weights.length;i++){
+    for(let i=0;i<weights.length;i++){
+     cumulative+=weights[i];
 
-  cumulative+=weights[i];
+     if(roll<cumulative){
+      runs=outcomes[i];
+      break;
+     }
+    }
 
-  if(roll<cumulative){
-   runs=outcomes[i];
-   break;
-  }
+    description=String(runs);
+   }
 
- }
-
- description=String(runs);
-
-}
-   // Occasional wides and no-balls.
+   // Extras.
    if(!wicket && rand()<0.025){
     extra=1;
     legal=false;
@@ -328,6 +374,7 @@ if(rand()<wicketProbability){
    if(runs===6)batStats.sixes++;
 
    if(wicket){
+
     result.wickets++;
     batStats.out=true;
     bStats.wickets++;
@@ -338,14 +385,15 @@ if(rand()<wicketProbability){
      batter:batter.name
     });
 
-    description="W";
-
     if(nextBatter<batters.length){
      striker=nextBatter;
      nextBatter++;
     }
+
    }else if(runs%2===1){
+
     [striker,nonStriker]=[nonStriker,striker];
+
    }
 
    result.commentary.push({
@@ -370,9 +418,12 @@ if(rand()<wicketProbability){
   if(target && result.runs>=target)break;
  }
 
+ result.allOut=result.wickets>=10;
+ result.limitReached=result.balls>=rules.maxBalls;
+
  let activeIds=[];
 
- if(result.wickets<10 && striker!==undefined){
+ if(result.wickets<10){
   activeIds.push(batters[striker].id);
   activeIds.push(batters[nonStriker].id);
  }
@@ -382,10 +433,35 @@ if(rand()<wicketProbability){
 
  return result;
 }
+
+
+/* -----------------------------
+   CAREER STATISTICS
+----------------------------- */
+
+function createFormatStats(){
+
+ return {
+  batting:{
+   matches:0,innings:0,notOuts:0,runs:0,balls:0,
+   fours:0,sixes:0,milestone15:0,milestone30:0,
+   fifties:0,hundreds:0,ducks:0,highestScore:0,
+   catches:0,stumpings:0
+  },
+  bowling:{
+   innings:0,balls:0,runs:0,wickets:0,
+   twoWickets:0,threeWickets:0,fourWickets:0,
+   fiveWickets:0,bestWickets:0,bestRuns:null
+  },
+  matches:0,wins:0,losses:0,ties:0,
+  captainWins:0,captainLosses:0,captainTies:0
+ };
+}
+
 function rebuildCareerStats(){
 
- let db=JSON.parse(localStorage.getItem("cricketSimulatorV2")||"{}");
- let allMatches=JSON.parse(localStorage.getItem("cricketSimulatorMatches")||"[]");
+ let db=JSON.parse(localStorage.getItem(DB_KEY)||"{}");
+ let allMatches=JSON.parse(localStorage.getItem(MATCH_KEY)||"[]");
 
  let stats={};
 
@@ -400,27 +476,6 @@ function rebuildCareerStats(){
     Test:createFormatStats()
    };
   }
-
- }
-
- function createFormatStats(){
-
-  return {
-   batting:{
-    matches:0,innings:0,notOuts:0,runs:0,balls:0,
-    fours:0,sixes:0,milestone15:0,milestone30:0,
-    fifties:0,hundreds:0,ducks:0,highestScore:0,
-    catches:0,stumpings:0
-   },
-   bowling:{
-    innings:0,balls:0,runs:0,wickets:0,
-    twoWickets:0,threeWickets:0,fourWickets:0,
-    fiveWickets:0,bestWickets:0,bestRuns:null
-   },
-   matches:0,wins:0,losses:0,ties:0,
-   captainWins:0,captainLosses:0,captainTies:0
-  };
-
  }
 
  for(let m of allMatches){
@@ -432,29 +487,26 @@ function rebuildCareerStats(){
 
   let teams=[m.team1,m.team2];
 
-  // Count matches for every player in the playing XI.
   for(let team of teams){
-
    for(let id of team.players){
 
     let p=(db.players||[]).find(x=>x.id===id);
     if(!p)continue;
 
     createPlayer(id,p.name);
-
     stats[id][format].matches++;
    }
-
   }
 
-  // Determine the match outcome.
   let winner=m.result.winner;
 
   for(let team of teams){
 
    let won=winner===team.name;
    let tied=!winner && m.result.resultText==="Match tied";
-   let lost=!won && !tied;
+   let drawn=!winner && m.result.resultText==="Match drawn";
+   let neutral=tied||drawn;
+   let lost=!won&&!neutral;
 
    for(let id of team.players){
 
@@ -463,22 +515,18 @@ function rebuildCareerStats(){
     let s=stats[id][format];
 
     if(won)s.wins++;
-    else if(tied)s.ties++;
+    else if(neutral)s.ties++;
     else s.losses++;
 
     if(id===team.captain){
-
      if(won)s.captainWins++;
-     else if(tied)s.captainTies++;
+     else if(neutral)s.captainTies++;
      else s.captainLosses++;
-
     }
-
    }
-
   }
 
-  let inningsList=[
+  let inningsList=m.result.innings||[
    m.result.innings1,
    m.result.innings2
   ];
@@ -487,14 +535,12 @@ function rebuildCareerStats(){
 
    if(!inn)continue;
 
-   // Batting statistics.
    for(let [id,p] of Object.entries(inn.batterStats||{})){
 
     if(!stats[id])continue;
+    if(!p.faced&&!p.out)continue;
 
     let b=stats[id][format].batting;
-
-    if(!p.faced && !p.out)continue;
 
     b.innings++;
     b.runs+=Number(p.runs||0);
@@ -503,27 +549,22 @@ function rebuildCareerStats(){
     b.sixes+=Number(p.sixes||0);
 
     if(!p.out)b.notOuts++;
+    if(p.out&&Number(p.runs)===0)b.ducks++;
 
-    if(p.out && Number(p.runs)===0)b.ducks++;
+    if(p.runs>=100)b.hundreds++;
+    else if(p.runs>=50)b.fifties++;
+    else if(p.runs>=30)b.milestone30++;
+    else if(p.runs>=15)b.milestone15++;
 
-   if(p.runs>=100){
- b.hundreds++;
-}else if(p.runs>=50){
- b.fifties++;
-}else if(p.runs>=30){
- b.milestone30++;
-}else if(p.runs>=15){
- b.milestone15++;
-}
-
-    b.highestScore=Math.max(b.highestScore,Number(p.runs||0));
-
+    b.highestScore=Math.max(
+     b.highestScore,
+     Number(p.runs||0)
+    );
    }
 
-   // Bowling statistics.
    for(let [id,p] of Object.entries(inn.bowlerStats||{})){
 
-    if(!stats[id] || !p.balls)continue;
+    if(!stats[id]||!p.balls)continue;
 
     let b=stats[id][format].bowling;
 
@@ -540,95 +581,280 @@ function rebuildCareerStats(){
     if(w>=5)b.fiveWickets++;
 
     if(
-     w>b.bestWickets ||
-     (w===b.bestWickets &&
-      (b.bestRuns===null || p.runs<b.bestRuns))
+     w>b.bestWickets||
+     (w===b.bestWickets&&
+      (b.bestRuns===null||p.runs<b.bestRuns))
     ){
      b.bestWickets=w;
      b.bestRuns=Number(p.runs||0);
     }
-
    }
-
   }
-
  }
 
  localStorage.setItem(
   "cricketSimulatorCareerStats",
   JSON.stringify(stats)
  );
-
 }
-function playMatch(index){
- let m=matches[index];
 
- if(m.format!=="T20"){
-  alert("Only T20 simulation is currently available.");
+
+/* -----------------------------
+   TEST MATCH SIMULATION
+----------------------------- */
+
+function simulateTest(team1,team2){
+
+ let innings=[];
+ let first=simulateInnings(team1,team2,null,"Test");
+ innings.push(first);
+
+ let second=simulateInnings(team2,team1,null,"Test");
+ innings.push(second);
+
+ let followOn=first.runs-second.runs>=200;
+
+ let thirdBatting=followOn?team2:team1;
+ let thirdBowling=followOn?team1:team2;
+
+ let third=simulateInnings(
+  thirdBatting,
+  thirdBowling,
+  null,
+  "Test"
+ );
+
+ innings.push(third);
+
+ let fourthBatting=followOn?team1:team2;
+ let fourthBowling=followOn?team2:team1;
+
+ let fourthTarget;
+
+ if(followOn){
+  fourthTarget=second.runs+third.runs-first.runs+1;
+ }else{
+  fourthTarget=first.runs+third.runs-second.runs+1;
+ }
+
+ // A target below 1 means the batting team has already won.
+ if(fourthTarget<1){
+  return {
+   innings,
+   winner:fourthBowling.name,
+   resultText:fourthBowling.name+" won by an innings and "+
+    (Math.abs(fourthTarget)+1)+" runs"
+  };
+ }
+
+ let fourth=simulateInnings(
+  fourthBatting,
+  fourthBowling,
+  fourthTarget,
+  "Test"
+ );
+
+ innings.push(fourth);
+
+ let winner=null;
+ let resultText="Match drawn";
+
+ if(fourth.runs>=fourthTarget){
+
+  winner=fourthBatting.name;
+
+  resultText=winner+" won by "+
+   (10-fourth.wickets)+" wickets";
+
+ }else if(fourth.allOut){
+
+  let totalFirstTeam;
+  let totalSecondTeam;
+
+  if(followOn){
+   totalFirstTeam=first.runs+fourth.runs;
+   totalSecondTeam=second.runs+third.runs;
+  }else{
+   totalFirstTeam=first.runs+third.runs;
+   totalSecondTeam=second.runs+fourth.runs;
+  }
+
+  if(totalFirstTeam===totalSecondTeam){
+   resultText="Match tied";
+  }else if(totalFirstTeam>totalSecondTeam){
+   winner=team1.name;
+   resultText=winner+" won by "+
+    (totalFirstTeam-totalSecondTeam)+" runs";
+  }else{
+   winner=team2.name;
+   resultText=winner+" won by "+
+    (totalSecondTeam-totalFirstTeam)+" runs";
+  }
+
+ }else{
+
+  resultText="Match drawn";
+ }
+
+ return {innings,winner,resultText,followOn};
+}
+
+
+/* -----------------------------
+   MATCH LIST
+----------------------------- */
+
+function showMatches(){
+
+ let box=document.getElementById("matches");
+
+ if(matches.length===0){
+  box.innerHTML="<p>No matches available.</p>";
   return;
  }
+
+ box.innerHTML=matches.map((m,i)=>`
+
+ <div class="match">
+
+ <h3>${esc(m.team1.name)} vs ${esc(m.team2.name)}</h3>
+
+ <p>${esc(m.format)} | ${esc(m.date||"Date not specified")}</p>
+
+ <p class="small">Status: ${esc(m.status)}</p>
+
+ ${
+  m.status==="Completed"
+  ? `<button onclick="showSavedResult(${i})">VIEW SCORECARD</button>`
+  : `<button onclick="playMatch(${i})">PLAY MATCH</button>`
+ }
+
+ </div>
+
+ `).join("");
+}
+
+
+/* -----------------------------
+   PLAY MATCH
+----------------------------- */
+
+function playMatch(index){
+
+ let m=matches[index];
 
  if(m.status==="Completed"){
   showSavedResult(index);
   return;
  }
 
- if(!confirm("Simulate this T20 match?"))return;
+ if(!["T20","ODI","Test"].includes(m.format)){
+  alert("Unsupported match format.");
+  return;
+ }
+
+ if(!confirm("Simulate this "+m.format+" match?"))return;
 
  try{
+
   let firstBatting,firstBowling;
 
   if(m.toss.decision==="bat"){
+
    firstBatting=m.toss.winner===m.team1.id?m.team1:m.team2;
    firstBowling=firstBatting.id===m.team1.id?m.team2:m.team1;
+
   }else{
+
    firstBowling=m.toss.winner===m.team1.id?m.team1:m.team2;
    firstBatting=firstBowling.id===m.team1.id?m.team2:m.team1;
+
   }
 
-  let innings1=simulateInnings(firstBatting,firstBowling,null);
+  let innings=[];
+  let winner=null;
+  let resultText="";
 
-  let innings2=simulateInnings(
-   firstBowling,
-   firstBatting,
-   innings1.runs+1
-  );
+  if(m.format==="Test"){
 
-  let winner;
-  let resultText;
+   let testResult=simulateTest(m.team1,m.team2);
 
-  if(innings2.runs>innings1.runs){
-   winner=firstBowling.name;
-   resultText=winner+" won by "+(10-innings2.wickets)+" wickets";
-  }else if(innings1.runs>innings2.runs){
-   winner=firstBatting.name;
-   resultText=winner+" won by "+(innings1.runs-innings2.runs)+" runs";
+   innings=testResult.innings;
+   winner=testResult.winner;
+   resultText=testResult.resultText;
+
   }else{
-   winner=null;
-   resultText="Match tied";
+
+   let innings1=simulateInnings(
+    firstBatting,
+    firstBowling,
+    null,
+    m.format
+   );
+
+   let innings2=simulateInnings(
+    firstBowling,
+    firstBatting,
+    innings1.runs+1,
+    m.format
+   );
+
+   innings=[innings1,innings2];
+
+   if(innings2.runs>innings1.runs){
+
+    winner=firstBowling.name;
+
+    resultText=winner+" won by "+
+     (10-innings2.wickets)+" wickets";
+
+   }else if(innings1.runs>innings2.runs){
+
+    winner=firstBatting.name;
+
+    resultText=winner+" won by "+
+     (innings1.runs-innings2.runs)+" runs";
+
+   }else{
+
+    resultText="Match tied";
+
+   }
   }
 
   m.status="Completed";
 
   m.result={
-   innings1,
-   innings2,
+   innings,
+   innings1:innings[0],
+   innings2:innings[1],
    winner,
    resultText
   };
 
   localStorage.setItem(MATCH_KEY,JSON.stringify(matches));
-rebuildCareerStats();
+
+  rebuildCareerStats();
+
   showSavedResult(index);
   showMatches();
 
  }catch(error){
+
   alert(error.message);
+
  }
 }
 
+
+/* -----------------------------
+   SCORECARD
+----------------------------- */
+
 function showSavedResult(index){
+
  let m=matches[index];
+
  if(!m.result)return;
 
  let r=m.result;
@@ -636,16 +862,28 @@ function showSavedResult(index){
  document.getElementById("scorecard").style.display="block";
 
  document.getElementById("matchHeader").innerHTML=`
+
  <h2>${esc(m.team1.name)} vs ${esc(m.team2.name)}</h2>
- <p class="small">${esc(m.format)} | ${esc(m.venue||"Venue not specified")}</p>
+
+ <p class="small">
+ ${esc(m.format)} |
+ ${esc(m.venue||"Venue not specified")}
+ </p>
+
  `;
 
  document.getElementById("result").innerHTML=`
+
  <div class="result">${esc(r.resultText)}</div>
+
  `;
 
+ let inningsList=r.innings||[r.innings1,r.innings2];
+
  document.getElementById("innings").innerHTML=
- renderInnings(r.innings1)+renderInnings(r.innings2);
+  inningsList.map((inn,i)=>
+   renderInnings(inn,i,m.format)
+  ).join("");
 
  window.scrollTo({
   top:document.getElementById("scorecard").offsetTop,
@@ -653,73 +891,151 @@ function showSavedResult(index){
  });
 }
 
-function renderInnings(inn){
+
+function renderInnings(inn,index,format){
+
  let batting=Object.entries(inn.batterStats);
  let bowling=Object.values(inn.bowlerStats);
 
+ let inningsLabel="";
+
+ if(format==="Test"){
+  inningsLabel="Innings "+(index+1);
+ }
+
  return `
- <h2>${esc(inn.team)}</h2>
+
+ <h2>${esc(inn.team)} ${inningsLabel}</h2>
 
  <div class="score">
+
  ${inn.runs}/${inn.wickets}
- <div class="small">${esc(inn.overs)} | Extras: ${inn.extras}</div>
+
+ <div class="small">
+ ${esc(inn.overs)} overs |
+ Extras: ${inn.extras}
+ </div>
+
  </div>
 
  <h3>Batting</h3>
 
  <div style="overflow-x:auto">
+
  <table>
- <tr><th>Batter</th><th>Runs</th><th>Balls</th><th>4s</th><th>6s</th><th>SR</th></tr>
+
+ <tr>
+ <th>Batter</th>
+ <th>Runs</th>
+ <th>Balls</th>
+ <th>4s</th>
+ <th>6s</th>
+ <th>SR</th>
+ </tr>
 
  ${batting.map(([id,p])=>{
+
   let status=p.out?"":p.faced?"*":"DNB";
 
   return `
+
   <tr>
+
    <td>${esc(p.name)} ${status}</td>
    <td>${p.runs}</td>
    <td>${p.balls}</td>
    <td>${p.fours}</td>
    <td>${p.sixes}</td>
-   <td>${p.balls?(p.runs/p.balls*100).toFixed(1):"0.0"}</td>
+   <td>
+    ${p.balls?(p.runs/p.balls*100).toFixed(1):"0.0"}
+   </td>
+
   </tr>
+
   `;
+
  }).join("")}
+
  </table>
+
  </div>
 
  <h3>Bowling</h3>
 
  <div style="overflow-x:auto">
+
  <table>
- <tr><th>Bowler</th><th>Overs</th><th>Runs</th><th>Wickets</th><th>Economy</th></tr>
+
+ <tr>
+ <th>Bowler</th>
+ <th>Overs</th>
+ <th>Runs</th>
+ <th>Wickets</th>
+ <th>Economy</th>
+ </tr>
 
  ${bowling.filter(p=>p.balls>0).map(p=>`
+
  <tr>
+
  <td>${esc(p.name)}</td>
- <td>${Math.floor(p.balls/6)} overs, ${p.balls%6} balls</td>
+ <td>${oversText(p.balls)}</td>
  <td>${p.runs}</td>
  <td>${p.wickets}</td>
- <td>${(p.runs/(p.balls/6)).toFixed(2)}</td>
+ <td>
+ ${p.balls?(p.runs/(p.balls/6)).toFixed(2):"0.00"}
+ </td>
+
  </tr>
+
  `).join("")}
+
  </table>
+
  </div>
 
  <details>
- <summary>Ball-by-ball commentary</summary>
- ${inn.commentary.map(b=>`
- <span class="ball">
- ${b.over}.${b.ball} ${esc(b.batter)}: ${esc(b.outcome)}
- </span>
+
+ <summary>Fall of wickets</summary>
+
+ ${inn.fallOfWickets.map(w=>`
+
+ <p>
+ ${w.wicket}/${w.score} - ${esc(w.batter)}
+ </p>
+
  `).join("")}
+
  </details>
+
+ <details>
+
+ <summary>Ball-by-ball commentary</summary>
+
+ ${inn.commentary.map(b=>`
+
+ <span class="ball">
+ ${b.over}.${b.ball}
+ ${esc(b.batter)}:
+ ${esc(b.outcome)}
+ </span>
+
+ `).join("")}
+
+ </details>
+
  `;
 }
+
+
+/* -----------------------------
+   INITIALISE
+----------------------------- */
 
 loadData();
 rebuildCareerStats();
 showMatches();
 
-</script></body>
+</script>
+</body>
 </html>
